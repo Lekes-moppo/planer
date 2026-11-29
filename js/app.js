@@ -9,7 +9,7 @@ const ICONS = {
   more:     '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>',
 };
 const NAV = [['today','Heute'], ['calendar','Kalender'], ['progress','Fortschritt'], ['sprints','Sprints'], ['more','Mehr']];
-const NAV_PARENT = { history:'more' };            // Unterseiten markieren ihren Hauptpunkt
+const NAV_PARENT = { history:'more', year:'progress' };            // Unterseiten markieren ihren Hauptpunkt
 
 function render(){
   clearScoreCache();

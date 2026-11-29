@@ -41,18 +41,18 @@ function histCard(mode, ref, pos){
     : future ? `<span class="badge">liegt in der Zukunft</span>`
     : P.isNow ? `<span class="status ${s.cls}">${s.txt}</span><span class="hc-soll">Soll ${pct(st.expected)} · max. ${pct(st.possible)}</span>`
     : `<span class="status ${s.cls === 'done' ? 'done' : st.score >= .8 ? 'ahead' : st.score >= .5 ? 'ok' : 'behind'}">${st.score >= .999 ? 'Perfekt' : st.score >= .8 ? 'Stark' : st.score >= .5 ? 'Solide' : 'Ausbaufähig'}</span>`;
-  return `<div class="hc ${P.isNow ? 'is-now' : ''}" data-pos="${pos}" ${pos ? `data-action="hist-go" data-dir="${pos}" role="button" title="${P.label}"` : ''} style="--c:${col}">
+  return `<div class="hc ${P.isNow ? 'is-now' : ''}" data-pos="${pos}" ${pos ? `data-action="hist-go" data-dir="${pos}" role="button" title="${P.label}"` : mode === 'year' ? `data-action="year-open" data-y="${P.title}" role="button" title="Jahresziele ${P.title}"` : ''} style="--c:${col}">
     <small class="hc-kicker">${P.kicker}${P.isNow ? ' · aktuell' : ''}</small>
     <h3>${P.title}</h3>${P.sub ? `<small class="hc-sub">${P.sub}</small>` : ''}
     ${ring(st.score, col, 190, 16, '', P.isNow ? st.expected : null)}
-    <div class="hc-facts">${facts}</div></div>`;
+    <div class="hc-facts">${facts}${pos === 0 && st.start <= todayKey() && bonusInRange(st.start, st.end) ? `<span class="hc-soll">⭐ ${bonusInRange(st.start, st.end)}× Bonus</span>` : ''}</div></div>`;
 }
 
 views.progress = () => {
   const m = ui.progMode in PMODES ? ui.progMode : 'week';
   const col = PMODES[m][1];
   const P = periodOf(m, ui.progRef), st = P.st;
-  let html = `<div class="view-head"><div><h1>Fortschritt</h1><div class="sub">Durchschnitt deiner Tagesringe · <button class="link" data-action="open-history" data-m="${m}">alle Ergebnisse →</button></div></div>
+  let html = `<div class="view-head"><div><h1>Fortschritt</h1><div class="sub">Durchschnitt deiner Tagesringe · <button class="link" data-action="open-history" data-m="${m}">🏅 Medaillen →</button></div></div>
       <div class="seg2" style="margin-left:auto">${Object.entries(PMODES).map(([k, [n]]) => `<button class="${k === m ? 'on' : ''}" data-action="prog-mode" data-m="${k}">${n}</button>`).join('')}</div></div>
     <div class="hist-stage" data-mode="${m}">
       <button class="hist-arrow l" data-action="hist-go" data-dir="-1" title="Zurück">‹</button>
@@ -60,21 +60,34 @@ views.progress = () => {
       <button class="hist-arrow r" data-action="hist-go" data-dir="1" title="Weiter">›</button>
     </div>
     <div class="hist-now"><button class="btn sm" data-action="prog-now" style="${P.isNow ? 'visibility:hidden' : ''}">Zurück zu ${m === 'week' ? 'dieser Woche' : m === 'month' ? 'diesem Monat' : 'diesem Jahr'}</button></div>`;
+  if (m === 'year') {   // Jahresziele: Kurzüberblick, Antippen öffnet die Seite
+    const ys = yearSet(P.title, false), top = ys ? topGoals(ys) : [];
+    html += `<button class="card yg-card" data-action="year-open" data-y="${P.title}" style="--c:var(--c-year)">
+      <span class="yg-ic">🎯</span><span class="yg-body"><b>Jahresziele ${P.title}</b>
+      <small>${top.length ? `${top.filter(g => goalProgress(g) >= 1).length} von ${top.length} geschafft · Ø ${pct(goalsAvg(ys))}` : 'Noch keine Ziele – antippen zum Anlegen'}</small>
+      ${top.length ? bar(goalsAvg(ys), 'var(--c-year)') : ''}</span><span class="yg-go">›</span></button>`;
+  }
 
   if (st.score == null) return html + `<div class="empty"><div class="big">📭</div><h3>Nichts eingetragen</h3>
       <p>In diesem Zeitraum war nichts geplant. Er zählt deshalb auch nicht in deinen Score.</p></div>`;
 
   const tk = todayKey();
   if (m === 'week') {
+    const wk = wKey(parseD(st.start));
+    if (st.end < tk || (P.isNow && wdIdx(today()) === 6) || (db.reviews || {})[wk]) html += weekReviewCard(wk);
     html += `<div class="card"><div class="card-title"><h2>Tagesringe</h2><span class="grow"></span><span class="hint">Antippen zum Nachtragen</span></div>
       <div class="cols" style="grid-template-columns:repeat(7,1fr)">${st.days.map((d, i) => {
         return `<button class="col ${d.k === tk ? 'now' : ''}" data-action="goto-day" data-d="${d.k}" style="--c:${col}">
           <b>${d.pause ? '🌴' : d.total ? pct(d.p) : '–'}</b><span class="tube ${d.pause ? 'pause' : ''} ${d.k > tk ? 'future' : ''}"><i style="height:${(d.p || 0) * 100}%"></i></span>
           <small>${WDS[i]} ${parseD(d.k).getDate()}.</small></button>`; }).join('')}</div>
       ${st.flex.length ? `<div class="wk-goals"><div class="card-title" style="margin-bottom:4px"><h2 style="font-size:14px">Wochenziele</h2><span class="grow"></span><span class="hint">zählen jeweils wie ein Tag</span></div>
-        <div class="wrows">${st.flex.map(f => `<div class="wrow"><span class="t"><b>${esc(f.r.emoji ? f.r.emoji + ' ' : '')}${esc(f.r.name)}</b><small>${fmtNum(f.got)} von ${f.perWeek}× diese Woche${f.w > 1 ? ` · zählt ×${f.w}` : ''}</small></span>
-          ${bar(f.f, f.r.color)}<span class="p">${pct(f.f)}</span></div>`).join('')}</div></div>` : ''}
-      <p class="hint" style="margin-top:10px">Die Woche ist der Durchschnitt der Tage${st.flex.length ? ' plus deiner Wochenziele' : ''}. Tage ohne Einträge und Pausetage zählen nicht.</p></div>`;
+        <div class="wrows">${st.flex.map(f => f.kind === 'deadline'
+          ? `<div class="wrow"><span class="t"><b>⏳ ${esc(f.t.title)}</b><small>Deadline ${shortDate(f.t.date)} · ${f.f ? 'erledigt' : f.t.date < tk ? 'verpasst' : 'noch offen'}${f.w > 1 ? ` · zählt ×${f.w}` : ''}</small></span>
+            ${bar(f.f, catOf(f.t).c)}<span class="p">${pct(f.f)}</span></div>`
+          : `<div class="wrow"><span class="t"><b>${esc(f.r.emoji ? f.r.emoji + ' ' : '')}${esc(f.r.name)}</b><small>${fmtNum(f.got)} von ${f.perWeek}× diese Woche${f.w > 1 ? ` · zählt ×${f.w}` : ''}</small></span>
+            ${bar(f.f, f.r.color)}<span class="p">${pct(f.f)}</span></div>`).join('')}</div></div>` : ''}
+      ${bonusInRange(st.start, st.end) ? `<p class="bonus-line">⭐ <b>${bonusInRange(st.start, st.end)}× Bonus</b> diese Woche – mehr gemacht als geplant</p>` : ''}
+      <p class="hint" style="margin-top:10px">Die Woche ist der Durchschnitt der Tage${st.flex.length ? ' plus deiner Wochenziele und Deadline-Aufgaben' : ''}. Tage ohne Einträge und Pausentage zählen nicht.</p></div>`;
   } else if (m === 'month') {
     const mk = ui.progRef.slice(0, 7), first = mk + '-01', last = mk + '-' + pad(monthDays(mk));
     const weeks = [];

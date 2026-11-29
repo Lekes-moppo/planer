@@ -11,6 +11,34 @@ let needRender = false;
 
 const COLORS = ['#e07a3f','#2f9e6e','#3d7cc9','#d4a020','#c75b7a','#4f9a96','#8c6a4f','#6b7280'];
 
+/* Emoji-Auswahl für alle Fenster: Schnellauswahl + „+“ für die große Liste */
+const EMOJI_CATS = [
+  ['Sport', '🏃 🚴 🏊 🏋️ 🤸 🧗 ⚽ 🏀 🎾 🏐 🥾 🧘 ⛷️ 🏄 🥊 🤾 🏆 🥇 ⏱️ 🦵'],
+  ['Gesundheit', '💪 🥗 🍎 🥦 🥑 💧 😴 🧠 ❤️ 🦷 🚭 🍵 🫁 💊 🛌 🚶 ☀️ 🧴'],
+  ['Lernen & Kreatives', '📚 📖 ✍️ 🎓 🗣️ 🌍 🎸 🎹 🥁 🎤 🎨 📷 🎬 💻 🧩 🔬 📝 🧮'],
+  ['Arbeit & Finanzen', '💼 💰 📈 🏦 🧾 📊 🚀 🎯 📅 ✅ 📌 🔧 🛠️ 📞 🤑 📦'],
+  ['Leben & Familie', '🏠 👪 🤝 💑 👶 🐶 🐱 🌱 🧹 🍳 ✈️ 🗺️ 🏕️ 🎁 ☕ 🚗 🧺 🛒'],
+  ['Symbole', '⭐ 🔥 ✨ 💡 🌟 ⚡ 🌈 🌙 💎 🔑 🧭 🎉 🙏 😊 💯 🚩 ⏳ 🔁'],
+].map(([n, s]) => [n, s.split(' ')]);
+function emojiPicks(quick){
+  return `<div class="picks">${quick.map(e => `<button type="button" data-action="emoji-pick" data-e="${e}">${e}</button>`).join('')}
+      <button type="button" class="more" data-action="emoji-more" title="Mehr Emojis">+</button></div>
+    <div class="emoji-panel" hidden>${EMOJI_CATS.map(([n, list]) => `<div class="ecat">${n}</div><div class="picks">${list.map(e => `<button type="button" data-action="emoji-pick" data-e="${e}">${e}</button>`).join('')}</div>`).join('')}
+      <p class="hint" style="margin:10px 0 4px">Nicht dabei? Klick ins Emoji-Feld und drück <b>Windows-Taste + .</b> (Punkt). Dann öffnet sich die Emoji-Auswahl von Windows mit Suche.</p></div>`;
+}
+actions['emoji-pick'] = el => {
+  const inp = $('#modalRoot input[name=emoji]'); if (!inp) return;
+  inp.value = el.dataset.e;
+  inp.dispatchEvent(new Event('change', { bubbles:true }));          // Fenster übernimmt den Wert
+  const p = $('#modalRoot .emoji-panel'); if (p) p.hidden = true;
+  $('#modalRoot [data-action=emoji-more]')?.classList.remove('on');
+};
+actions['emoji-more'] = el => {
+  const p = $('#modalRoot .emoji-panel'); if (!p) return;
+  p.hidden = !p.hidden; el.classList.toggle('on', !p.hidden);
+  if (!p.hidden) $('#modalRoot input[name=emoji]')?.focus();
+};
+
 /* Einzelner Ring mit Wert in der Mitte */
 function ring(p, col, size = 160, sw = 14, label = '', exp = null){
   const r = (size - sw) / 2, c = 2 * Math.PI * r, cx = size / 2;
@@ -52,6 +80,7 @@ function openModal(name, formName, width){
   return $('#modalRoot form');
 }
 function closeModal(){
+  if (modalOpen === 'item' && typeof saveItemNote === 'function') saveItemNote();   // Tagesnotiz nie verlieren
   modalOpen = null; $('#modalRoot').innerHTML = '';
   if (needRender) { needRender = false; render(); }
 }

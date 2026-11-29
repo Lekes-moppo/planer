@@ -18,7 +18,9 @@ function dayTitle(k){
 function rtRow(r, k, flexMode){
   const v = versionAt(r, k), c = creditOn(r, k), done = c >= 1, val = logVal(k, r.id), future = isFutureDay(k);
   const sp = r.sprintId ? sprintById(r.sprintId) : null, prog = r.programId ? programById(r.programId) : null;
-  const meta = [flexMode ? null : rhythmLabel(v), v.weight > 1 ? '×' + v.weight + ' wichtig' : null, sp ? sp.emoji + ' ' + sp.name : null].filter(Boolean);
+  const goals = (r.goalIds || []).map(goalById).filter(Boolean);
+  const meta = [flexMode ? null : rhythmLabel(v), v.weight > 1 ? '×' + v.weight + ' wichtig' : null, sp ? sp.emoji + ' ' + sp.name : null,
+    goals.length ? '🎯 ' + goals.map(g => g.title).join(', ') : null].filter(Boolean);
   let amt = '';
   if (v.amount) {
     amt = ui.editAmt === r.id
@@ -34,9 +36,9 @@ function rtRow(r, k, flexMode){
   return `<div class="rt ${done ? 'done' : ''}" style="--c:${r.color}">
     <button class="tick-btn" data-action="rt-toggle" data-id="${r.id}" data-d="${k}" ${future ? 'disabled' : ''} title="${done ? 'Abhaken rückgängig' : 'Erledigt'}">
       ${c > 0 && c < 1 ? `<span class="fill" style="height:${c * 100}%"></span>` : ''}<span style="position:relative">${done ? '✓' : ''}</span></button>
-    <div class="rt-body"><b>${esc(r.emoji ? r.emoji + ' ' : '')}${esc(r.name)}</b>${meta.length ? `<small>↻ ${esc(meta.join(' · '))}</small>` : ''}</div>
+    <button class="rt-body" data-action="item-open" data-key="r:${r.id}" data-d="${k}"><b><span class="nm">${esc(r.emoji ? r.emoji + ' ' : '')}${esc(r.name)}</span>${itemMarks(k, 'r:' + r.id)}</b>${meta.length ? `<small>↻ ${esc(meta.join(' · '))}</small>` : ''}</button>
     ${prog ? `<button class="btn sm" data-action="pg-view" data-id="${prog.id}" title="Übungen von „${esc(prog.name)}“">${esc(prog.emoji || '🏋️')} Übungen</button>` : ''}
-    ${amt}${pill}${st.n >= 2 ? `<span class="streak" title="${st.n} ${st.unit} in Folge">🔥 ${st.n}</span>` : ''}
+    ${amt}${pill}${st.n >= 2 ? `<span class="streak" title="${st.n} ${st.unit} in Folge${st.jokers ? ` · ${st.jokers}× Joker genutzt (1 verpasster Tag pro Woche ist erlaubt)` : ''}">🔥 ${st.n}${st.jokers ? ' 🛡' : ''}</span>` : ''}
     <button class="icon-btn" data-action="rt-edit" data-id="${r.id}" title="Bearbeiten">✎</button>
   </div>`;
 }
@@ -59,7 +61,7 @@ views.today = () => {
   const dp = dayProgress(k), open = dp.nTotal - dp.nDone;
   const partTxt = [['rt', '↻ Routinen'], ['task', '☑ Aufgaben'], ['train', '💪 Training']]
     .filter(([key]) => dp.count[key][1]).map(([key, l]) => `<span class="badge">${l} ${dp.count[key][0]}/${dp.count[key][1]}</span>`).join('');
-  const msg = !dp.total ? (paused ? '🌴 Pausetag' : 'Heute ist nichts geplant. Genieß den Tag!')
+  const msg = !dp.total ? (paused ? '🌴 Pausentag' : 'Heute ist nichts geplant. Genieß den Tag!')
     : dp.p >= .999 ? 'Alles geschafft – stark! 🎉'
     : `Noch ${open} ${open === 1 ? 'Task' : 'Tasks'} offen`;
   const weighted = db.routines.some(r => plannedOn(r, k) && (versionAt(r, k).weight || 1) > 1);
@@ -67,7 +69,7 @@ views.today = () => {
       ${ring(dp.p, 'var(--good)', 170, 14, dp.total ? 'erledigt' : '')}
       <div class="dh-text"><b class="dh-big">${dp.total ? `${dp.nDone} von ${dp.nTotal}` : '–'}</b><span class="dh-msg">${msg}</span>
         ${weighted && dp.total && dp.p < .999 ? `<span class="hint">Wichtige Routinen (×2, ×3) zählen in den Prozent mehrfach.</span>` : ''}
-        ${partTxt ? `<div class="dh-parts">${partTxt}</div>` : ''}</div>
+        ${partTxt || dayBonus(k) ? `<div class="dh-parts">${partTxt}${dayBonus(k) ? `<span class="badge bonus">⭐ ${dayBonus(k)}× Bonus</span>` : ''}</div>` : ''}</div>
       <div class="dh-quick">${quickForm(k)}</div></div>`;
 
   // Einträge sammeln
@@ -75,7 +77,10 @@ views.today = () => {
   const fixed = active.filter(r => plannedOn(r, k)).sort(byTime);
   const flex = active.filter(r => versionAt(r, k).kind === 'weekly').sort(byTime);
   const notToday = active.filter(r => !plannedOn(r, k) && versionAt(r, k).kind !== 'weekly');
-  const evs = eventsOn(k), tks = tasksOn(k), dls = deadlinesOn(k);
+  const evs = eventsOn(k), tks = tasksOn(k).filter(t => t.kind !== 'deadline'), dls = deadlinesOn(k);
+  // „bis Deadline“: stehen ab dem Anlegen täglich optional auf dem Plan, bis sie erledigt sind
+  const dlTasks = db.tasks.filter(t => t.kind === 'deadline' && (t.from || t.date) <= k && (t.done ? t.doneAt === k : (k <= t.date || k === tk)))
+    .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt);
   const timed = [
     ...dls.filter(x => x.g.time).map(x => ({ t:x.g.time, html:deadlineRow(x.s, x.g) })),
     ...fixed.filter(r => r.time).map(r => ({ t:r.time, html:rtRow(r, k, false) })),
@@ -102,9 +107,10 @@ views.today = () => {
     list += `</div>`;
   }
   if (untimed.length) list += `<div class="section-title">${timed.length ? 'Ohne Uhrzeit' : 'Heute zu tun'}<span class="grow"></span></div><div class="day-list">${untimed.join('')}</div>`;
-  if (paused) list += `<div class="pause-card" style="margin-top:20px"><span class="big">🌴</span><div class="grow"><b>Pausetag</b><p class="hint">Routinen zählen heute nicht. „X-mal pro Woche“-Ziele werden anteilig gekürzt.</p></div><button class="btn sm" data-action="pause-toggle">Aufheben</button></div>`;
+  if (paused) list += `<div class="pause-card" style="margin-top:20px"><span class="big">🌴</span><div class="grow"><b>Pausentag</b><p class="hint">Routinen zählen heute nicht. „X-mal pro Woche“-Ziele werden anteilig gekürzt.</p></div><button class="btn sm" data-action="pause-toggle">Aufheben</button></div>`;
+  if (dlTasks.length) list += `<div class="section-title">⏳ Bis Deadline<span class="grow"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">optional, zählt erst in der Deadline-Woche</span></div><div class="day-list">${dlTasks.map(t => taskRow(t, k)).join('')}</div>`;
   if (flex.length) list += `<div class="section-title">Wochenziele<span class="grow"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">zählen für die Woche</span></div><div class="day-list">${flex.map(r => rtRow(r, k, true)).join('')}</div>`;
-  if (!timed.length && !untimed.length && !flex.length && !paused) list += `<p class="hint" style="text-align:center;margin-top:26px">Nichts eingetragen. Oben kannst du schnell etwas hinzufügen.</p>`;
+  if (!timed.length && !untimed.length && !flex.length && !dlTasks.length && !paused) list += `<p class="hint" style="text-align:center;margin-top:26px">Nichts eingetragen. Oben kannst du schnell etwas hinzufügen.</p>`;
   if (notToday.length) list += `<p class="hint" style="margin-top:16px">Heute nicht dran: ${notToday.map(r => esc((r.emoji ? r.emoji + ' ' : '') + r.name)).join(', ')}</p>`;
 
   // Laufende Sprints klein am Ende
@@ -115,9 +121,9 @@ views.today = () => {
 
   const foot = `<div class="day-foot">
     <button class="link" data-action="rt-new">+ Routine</button><button class="link" data-action="ev-new" data-d="${k}">+ Termin</button><button class="link" data-action="task-new" data-d="${k}">+ Aufgabe</button>
-    ${paused ? '' : `<button class="link" data-action="pause-toggle">🌴 Pausetag</button>`}</div>
+    ${paused ? '' : `<button class="link" data-action="pause-toggle">🌴 Pausentag</button>`}</div>
     ${k < tk ? `<p class="hint" style="text-align:center;margin-top:8px">Du kannst vergangene Tage nachtragen.</p>` : ''}`;
-  return `<div class="day-wrap">${head}${hero}${list}${spHtml}${foot}</div>`;
+  return `<div class="day-wrap">${head}${hero}${backupBanner(k)}${focusCard(k)}${todayReview(k)}${list}${eveningCard(k)}${spHtml}${foot}</div>`;
 };
 
 actions['day-prev']  = () => { ui.day = addDaysKey(ui.day, -1); ui.editAmt = null; render(); };

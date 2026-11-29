@@ -28,11 +28,13 @@ actions['ex-toggle'] = el => {
   mutate(() => { x.done = !x.done; }, willAll ? '💪 Training geschafft!' : null);
   if (willAll) confetti(.7);
   if (modalOpen === 'event' && edraft && edraft.id === e.id) renderEventModal();
+  if (modalOpen === 'item') renderItem();
 };
 actions['ex-all'] = el => {
   const e = evById(el.dataset.id), to = !exAllDone(e);
   mutate(() => e.exercises.forEach(x => x.done = to), to ? '💪 Training geschafft!' : null);
   if (modalOpen === 'event' && edraft && edraft.id === e.id) renderEventModal();
+  if (modalOpen === 'item') renderItem();
 };
 
 /* ---------- Programm ansehen (z. B. während des Trainings) ---------- */
@@ -77,7 +79,7 @@ function renderProgramModal(){
     <div class="mbody">
       <div class="field"><label>Name</label>
         <div class="title-row"><input class="emoji-in" name="emoji" value="${esc(d.emoji)}" maxlength="8"><input name="name" value="${esc(d.name)}" placeholder="z. B. Rückentraining" autocomplete="off"></div>
-        <div class="picks">${PROG_EMOJIS.map(e => `<button type="button" data-action="pg-emoji" data-e="${e}">${e}</button>`).join('')}</div>
+        ${emojiPicks(PROG_EMOJIS)}
         <div class="err"></div></div>
       <div class="field"><label>Übungen</label>
         <div class="ex-hdr"><span>Übung</span><span>Sätze</span><span>Wdh. / Dauer</span><span></span><span></span></div>

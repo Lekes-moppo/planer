@@ -1,7 +1,7 @@
 /* =========================================================
-   Routinen: anlegen, bearbeiten, abhaken, Mengen, Pausetage
+   Routinen: anlegen, bearbeiten, abhaken, Mengen, Pausentage
    ========================================================= */
-const RT_EMOJIS = ['📖','🏃','🧘','💧','💪','😴','🥗','🧠','✍️','🗣️','🎸','🚴','🧹','💊','☀️'];
+const RT_EMOJIS = ['📖','🏃','🧘','💧','💪','😴','🥗','🧠','✍️','🗣️','🎸','🚴','🧹','💊'];
 const ALL_DAYS = [0,1,2,3,4,5,6];
 const TEMPLATES = [
   { emoji:'📖', name:'Lesen', kind:'days', days:ALL_DAYS, amount:20, unit:'Seiten' },
@@ -41,7 +41,7 @@ forms['amt'] = f => {
 actions['pause-toggle'] = () => {
   const k = ui.day, on = isPause(k);
   mutate(() => { db.pauses = on ? db.pauses.filter(x => x !== k) : [...db.pauses, k].sort(); },
-    on ? 'Pause aufgehoben' : '🌴 Pausetag – zählt nicht in deinen Score');
+    on ? 'Pause aufgehoben' : '🌴 Pausentag – zählt nicht in deinen Score');
 };
 
 /* ---------- Fenster: Routine anlegen / bearbeiten ---------- */
@@ -55,12 +55,12 @@ function openRoutineModal(id, tpl, sprintId){
     const r = routineById(id), v = curVersion(r);
     rdraft = { id, name:r.name, emoji:r.emoji || '', color:r.color || COLORS[0], time:r.time || '', unit:r.unit || '', start:r.start,
       kind:v.kind, days:[...(v.days || ALL_DAYS)], every:v.every || 2, anchor:v.anchor || r.start, perWeek:v.perWeek || 3,
-      weight:v.weight || 1, hasAmount:!!v.amount, amount:v.amount || '', sprintId:r.sprintId || '', programId:r.programId || '' };
+      weight:v.weight || 1, hasAmount:!!v.amount, amount:v.amount || '', sprintId:r.sprintId || '', programId:r.programId || '', goalIds:[...(r.goalIds || [])] };
   } else {
     const t = tpl || {}, sp = sprintId ? sprintById(sprintId) : null;
     rdraft = { name:t.name || '', emoji:t.emoji || '', color: sp ? sp.color : COLORS[db.routines.length % COLORS.length], time:t.time || '', unit:t.unit || '',
       start:tk, kind:t.kind || 'days', days:[...(t.days || ALL_DAYS)], every:t.every || 2, anchor:tk, perWeek:t.perWeek || 3,
-      weight:1, hasAmount:!!t.amount, amount:t.amount || '', sprintId: sprintId || '', programId:'' };
+      weight:1, hasAmount:!!t.amount, amount:t.amount || '', sprintId: sprintId || '', programId:'', goalIds:[] };
   }
   openModal('routine', 'routine');
   renderRoutineModal();
@@ -95,7 +95,7 @@ function renderRoutineModal(){
     <div class="mbody">
       <div class="field"><label>Name</label>
         <div class="title-row"><input class="emoji-in" name="emoji" value="${esc(d.emoji)}" placeholder="⭐" maxlength="8"><input name="name" value="${esc(d.name)}" placeholder="z. B. 20 Minuten lesen" autocomplete="off"></div>
-        <div class="picks">${RT_EMOJIS.map(e => `<button type="button" data-action="rtm-emoji" data-e="${e}">${e}</button>`).join('')}</div>
+        ${emojiPicks(RT_EMOJIS)}
         <div class="err"></div></div>
       <div class="field"><label>Rhythmus</label>
         <div class="seg">${kinds.map(([k, e, l]) => `<button type="button" class="${d.kind === k ? 'on' : ''}" data-action="rtm-kind" data-k="${k}"><span class="e">${e}</span>${l}</button>`).join('')}</div>
@@ -118,6 +118,7 @@ function renderRoutineModal(){
         ${db.programs.length ? `<div class="field"><label>Trainingsprogramm (optional)</label><select name="programId"><option value="">– keins –</option>
           ${db.programs.map(p => `<option value="${p.id}" ${p.id === d.programId ? 'selected' : ''}>${esc((p.emoji || '🏋️') + ' ' + p.name)}</option>`).join('')}</select></div>` : ''}
       </div>` : ''}
+      ${routineGoalPicker(d)}
       <div class="field"><label>Farbe</label><div class="swatches">${COLORS.map(c => `<button type="button" class="${c === d.color ? 'on' : ''}" style="--sw:${c}" data-action="rtm-color" data-c="${c}"></button>`).join('')}</div></div>
       ${edit ? `<p class="hint">Änderungen an Rhythmus, Menge oder Wichtigkeit gelten ab heute. Vergangene Wochen bleiben so, wie sie waren.</p>` : ''}
     </div>
@@ -125,6 +126,16 @@ function renderRoutineModal(){
       <button type="button" class="btn ghost" data-action="close">Abbrechen</button><button class="btn primary" type="submit">Speichern</button></footer>`;
 }
 changes['routine'] = t => { readRoutineForm(); if (t.name === 'sprintId') renderRoutineModal(); };
+// „Zahlt ein auf“: Ziele aus laufenden/geplanten Sprints (Ziele des eigenen Sprints zuerst)
+function routineGoalPicker(d){
+  const sprints = goalGroups(d.goalIds).sort((a, b) => (b.id === d.sprintId) - (a.id === d.sprintId));
+  if (!sprints.length) return '';
+  return `<div class="field"><label>Zahlt ein auf Ziel(e) (optional)</label>
+    <div class="rt-pick">${sprints.map(s => `<div class="pick-group">${esc(s.emoji + ' ' + s.name)}</div>${goalsOrdered(s).map(g => `<label class="ex-item ${g.parentId ? 'sub' : ''}" style="--c:${s.color}">
+      <input type="checkbox" data-action="rtm-goal" data-id="${g.id}" ${d.goalIds.includes(g.id) ? 'checked' : ''}><span>${g.parentId ? '↳ ' : ''}${esc(g.title)}</span><small>${GOAL_TYPES[g.type][0]} ${GOAL_TYPES[g.type][1]}</small></label>`).join('')}`).join('')}</div>
+    <p class="hint" style="margin-top:6px">Bei „Dranbleiben“-Zielen bestimmt die Routine den Fortschritt. Bei allen anderen Zielen zählt jedes Erledigen als „dafür gemacht“.</p></div>`;
+}
+actions['rtm-goal'] = el => { readRoutineForm(); const id = el.dataset.id; rdraft.goalIds = rdraft.goalIds.includes(id) ? rdraft.goalIds.filter(x => x !== id) : [...rdraft.goalIds, id]; };
 const rtmUpdate = fn => { readRoutineForm(); fn(rdraft); renderRoutineModal(); };
 actions['rtm-emoji']  = el => rtmUpdate(d => d.emoji = el.dataset.e);
 actions['rtm-kind']   = el => rtmUpdate(d => { d.kind = el.dataset.k; if (d.kind === 'interval' && d.id) d.anchor = todayKey(); });
@@ -148,7 +159,7 @@ forms['routine'] = () => {
   const start = span ? span.start : d.start;
   const sched = { kind:d.kind, days:[...d.days].sort(), every:+d.every || 2, anchor:d.kind === 'interval' ? (d.anchor || start) : start, perWeek:+d.perWeek || 3, weight:d.weight, amount };
   const base = { name:d.name.trim(), emoji:d.emoji.trim(), color:d.color, time:d.time, unit:d.hasAmount ? d.unit.trim() : '',
-    sprintId: span ? span.sp.id : null, programId: d.programId || null };
+    sprintId: span ? span.sp.id : null, programId: d.programId || null, goalIds:[...d.goalIds] };
 
   mutate(() => {
     if (!d.id) {

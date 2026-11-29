@@ -38,19 +38,19 @@ function block(it, k){
   const pos = `top:${top}px;height:${h}px;left:calc(${it.col / it.ncol * 100}% + 2px);width:calc(${100 / it.ncol}% - 4px)`;
   if (it.kind === 'ev') { const e = it.obj, c = catOf(e), ex = e.exercises || [];
     if (eventCounts(e) && !ex.length) return `<div class="blk cnt ${e.done ? 'done' : ''}" style="--c:${c.c};${pos}" title="${esc(e.title)} · ${evTime(e)}">
-      <div class="cnt-top"><button class="mini-tick" data-action="ev-done" data-id="${e.id}">${e.done ? '✓' : ''}</button><button class="lnk" data-action="ev-edit" data-id="${e.id}">${esc(e.title)}</button></div>
+      <div class="cnt-top"><button class="mini-tick" data-action="ev-done" data-id="${e.id}">${e.done ? '✓' : ''}</button><button class="lnk" data-action="item-open" data-key="e:${e.id}" data-d="${e.date}">${esc(e.title)}</button></div>
       ${h > 34 ? `<small>${evTime(e)}</small>` : ''}</div>`;
     const sub = ex.length ? `💪 ${ex.filter(x => x.done).length}/${ex.length} · ${evTime(e)}` : evTime(e);
-    return `<button class="blk ${exAllDone(e) ? 'done' : ''}" style="--c:${c.c};${pos}" data-action="ev-edit" data-id="${e.id}" title="${esc(e.title)} · ${evTime(e)}"><b>${exAllDone(e) ? '✓ ' : ''}${esc(e.title)}</b>${h > 34 ? `<small>${sub}</small>` : ''}</button>`; }
+    return `<button class="blk ${exAllDone(e) ? 'done' : ''}" style="--c:${c.c};${pos}" data-action="item-open" data-key="e:${e.id}" data-d="${e.date}" title="${esc(e.title)} · ${evTime(e)}"><b>${exAllDone(e) ? '✓ ' : ''}${esc(e.title)}</b>${h > 34 ? `<small>${sub}</small>` : ''}</button>`; }
   if (it.kind === 'dl') { const { s, g } = it.obj, done = goalProgress(g) >= 1;
     return `<button class="blk dlb ${done ? 'done' : ''}" style="--c:${s.color};${pos}" data-action="sg-edit" data-sprint="${s.id}" data-id="${g.id}" title="Deadline: ${esc(g.title)}">
       <b>🎯 ${done ? '✓ ' : ''}${esc(g.title)}</b>${h > 34 ? `<small>Deadline ${g.time} · ${esc(s.emoji)} ${esc(s.name)}</small>` : ''}</button>`; }
   if (it.kind === 'rt') { const r = it.obj, done = creditOn(r, k) >= 1;
     return `<div class="blk rtb ${done ? 'done' : ''}" style="--c:${r.color};${pos}" title="Routine: ${esc(r.name)}">
-      <button class="mini-tick" data-action="rt-toggle" data-id="${r.id}" data-d="${k}" ${isFutureDay(k) ? 'disabled' : ''}>${done ? '✓' : ''}</button><span>${esc(r.emoji || '↻')} ${esc(r.name)}</span></div>`; }
+      <button class="mini-tick" data-action="rt-toggle" data-id="${r.id}" data-d="${k}" ${isFutureDay(k) ? 'disabled' : ''}>${done ? '✓' : ''}</button><button class="lnk" data-action="item-open" data-key="r:${r.id}" data-d="${k}">${esc(r.emoji || '↻')} ${esc(r.name)}</button></div>`; }
   const t = it.obj, c = catOf(t);
   return `<div class="blk rtb taskb ${t.done ? 'done' : ''}" style="--c:${c.c};${pos}" title="Aufgabe: ${esc(t.title)}">
-    <button class="mini-tick sq" data-action="task-toggle" data-id="${t.id}">${t.done ? '✓' : ''}</button><button class="lnk" data-action="task-edit" data-id="${t.id}">${esc(t.title)}</button></div>`;
+    <button class="mini-tick sq" data-action="task-toggle" data-id="${t.id}">${t.done ? '✓' : ''}</button><button class="lnk" data-action="item-open" data-key="t:${t.id}" data-d="${t.date}">${esc(t.title)}</button></div>`;
 }
 function nowLine(k){
   if (k !== todayKey()) return '';
@@ -85,7 +85,7 @@ function miniRoutine(r, k){
   const fp = flex ? flexProgress(r, wKey(parseD(k))) : null;
   return `<div class="ti ${done ? 'done' : ''}" style="--c:${r.color}">
     <button class="tick-btn sm" data-action="rt-toggle" data-id="${r.id}" data-d="${k}" ${isFutureDay(k) ? 'disabled' : ''}><span>${done ? '✓' : ''}</span></button>
-    <button class="ti-body" data-action="rt-edit" data-id="${r.id}"><b>${esc(r.emoji ? r.emoji + ' ' : '')}${esc(r.name)}</b>
+    <button class="ti-body" data-action="item-open" data-key="r:${r.id}" data-d="${k}"><b>${esc(r.emoji ? r.emoji + ' ' : '')}${esc(r.name)}</b>
       <small>${fp ? `${fmtNum(fp.got)}/${fp.target} diese Woche` : rhythmLabel(v)}${v.amount ? ` · ${fmtNum(logVal(k, r.id) || 0)}/${fmtNum(v.amount)} ${esc(r.unit)}` : ''}</small></button></div>`;
 }
 
@@ -104,8 +104,8 @@ function calWeek(k){
     return `<button class="wk-dh ${d === tk ? 'is-today' : ''}" data-action="cal-goday" data-d="${d}"><small>${WDS[i]}</small><b>${parseD(d).getDate()}</b>
       <span class="wk-score">${ds.den ? `<i style="width:${(ds.score || 0) * 100}%"></i>` : ''}</span></button>`; }).join('');
   const allday = days.map(d => { const evs = eventsOn(d).filter(e => !e.start), tasks = db.tasks.filter(t => t.date === d && !t.time);
-    return `<div class="wk-ad">${deadlinesOn(d).filter(x => !x.g.time).map(dlChip).join('')}${evs.map(e => `<button class="chip-ev" style="--c:${catOf(e).c}" data-action="ev-edit" data-id="${e.id}">${esc(e.title)}</button>`).join('')}
-      ${tasks.map(t => `<button class="chip-ev task ${t.done ? 'done' : ''}" style="--c:${catOf(t).c}" data-action="task-edit" data-id="${t.id}">☐ ${esc(t.title)}</button>`).join('')}</div>`; }).join('');
+    return `<div class="wk-ad">${deadlinesOn(d).filter(x => !x.g.time).map(dlChip).join('')}${evs.map(e => `<button class="chip-ev" style="--c:${catOf(e).c}" data-action="item-open" data-key="e:${e.id}" data-d="${e.date}">${esc(e.title)}</button>`).join('')}
+      ${tasks.map(t => `<button class="chip-ev task ${t.done ? 'done' : ''}" style="--c:${catOf(t).c}" data-action="item-open" data-key="t:${t.id}" data-d="${t.date}">☐ ${esc(t.title)}</button>`).join('')}</div>`; }).join('');
   const cols = days.map(d => `<div class="tl-col" data-action="cal-col" data-d="${d}">${timedItems(d).map(it => block(it, d)).join('')}${nowLine(d)}</div>`).join('');
   return `<div class="card tl-card wk">
     <div class="wk-grid wk-top"><span></span>${head}</div>

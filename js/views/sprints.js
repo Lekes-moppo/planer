@@ -16,7 +16,7 @@ function sprintCard(s){
     <div class="sp-body"><b>${esc(s.emoji)} ${esc(s.name)}</b><small>${sprintRange(s)} · ${sprintMeta(s)}</small>
       ${ph === 'active' ? `<div class="sp-time"><span class="hint">Zeit</span>${bar(d.timeP, 'var(--muted)')}</div>` : ''}
       <div class="meta">${st.score == null ? `<span class="badge">keine Routinen</span>` : `<span class="badge">↻ ${sprintRoutines(s).length} Routinen</span>`}
-        ${s.goals.length ? `<span class="badge">🎯 ${s.goals.filter(g => goalProgress(g) >= 1).length}/${s.goals.length} Ziele · ${pct(ga)}</span>` : ''}</div>
+        ${s.goals.length ? `<span class="badge">🎯 ${topGoals(s).filter(g => goalProgress(g) >= 1).length}/${topGoals(s).length} Ziele · ${pct(ga)}</span>` : ''}</div>
       ${nextDeadline(s) ? `<small class="sp-next">📅 ${esc(nextDeadline(s).title)} · ${dueText(nextDeadline(s).deadline)}</small>` : ''}</div></button>`;
 }
 
@@ -39,25 +39,40 @@ function goalRow(s, g){
   const p = goalProgress(g), done = p >= 1;
   const dl = g.deadline ? `<span class="goal-dl ${!done && g.deadline < todayKey() ? 'late' : ''}">📅 ${shortDate(g.deadline)}${g.time ? ' · ' + g.time : ''} · ${done ? 'geschafft' : dueText(g.deadline)}</span>` : '';
   const edit = `<button class="icon-btn" data-action="sg-edit" data-sprint="${s.id}" data-id="${g.id}" title="Bearbeiten">✎</button>`;
+  // „dafür gemacht“: Routinen, Aufgaben, Termine, die zu diesem Ziel gehören (ändert nicht den Fortschritt)
+  const act = goalActivity(g);
+  const actLine = act.linked ? `<div class="goal-act">💪 <b>${act.total}×</b> dafür gemacht${act.week ? ` · diese Woche ${act.week}×` : ''}${act.last ? ` · zuletzt ${act.last === todayKey() ? 'heute' : shortDate(act.last)}` : ''}
+    <span class="grow"></span><button class="link" data-action="task-new" data-goal="${g.id}" data-d="${todayKey()}">+ Aufgabe dafür</button></div>`
+    : `<div class="goal-act muted"><span class="grow"></span><button class="link" data-action="task-new" data-goal="${g.id}" data-d="${todayKey()}">+ Aufgabe dafür</button></div>`;
+  // Unterziele: stehen eingerückt im Oberziel; das Oberziel zeigt dann nur den Durchschnitt
+  const subs = goalSubs(g);
+  const addSub = g.parentId ? '' : `<button class="link" data-action="sg-new" data-sprint="${s.id}" data-parent="${g.id}">+ Unterziel</button>`;
+  const subBox = g.parentId ? '' : `${subs.length ? `<div class="goals subgoals">${subs.map(x => goalRow(s, x)).join('')}</div>` : ''}<div class="sub-add">${addSub}</div>`;
+  const wrap = (inner, cls = '') => `<div class="goal ${done ? 'done' : ''} ${g.parentId ? 'is-sub' : ''} ${cls}" style="--c:${s.color}">${inner}${actLine}${subBox}</div>`;
+  if (subs.length) return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}${dl}<small class="hint" style="font-weight:500">${subs.filter(x => goalProgress(x) >= 1).length} von ${subs.length} Unterzielen geschafft</small></b>${edit}</div>
+      ${bar(p, s.color)}`);
   if (g.type === 'routine') {
-    const st = routineGoalStats(g), names = (g.routineIds || []).map(routineById).filter(Boolean), active = sprintPhase(s) === 'active';
-    return `<div class="goal ${done ? 'done' : ''}" style="--c:${s.color}">
-      <div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}</b>${edit}</div>
+    const st = routineGoalStats(g), names = routinesForGoal(g), active = sprintPhase(s) === 'active';
+    return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}</b>${edit}</div>
       ${bar(p, s.color, active && st ? st.expected : null)}
-      <p class="hint">${names.length ? names.map(r => esc((r.emoji ? r.emoji + ' ' : '') + r.name)).join(' · ') : 'Keine Routine verknüpft'}${active && st && st.score != null ? ` · Soll bis gestern ${pct(st.expected)}` : ''}</p></div>`;
+      <p class="hint">${names.length ? names.map(r => esc((r.emoji ? r.emoji + ' ' : '') + r.name)).join(' · ') : 'Keine Routine verknüpft'}${active && st && st.score != null ? ` · Soll bis gestern ${pct(st.expected)}` : ''}</p>`);
   }
-  if (g.type === 'check') return `<div class="goal ${done ? 'done' : ''}" style="--c:${s.color}">
-    <div class="goal-top"><button class="tick-btn" data-action="sg-toggle" data-sprint="${s.id}" data-id="${g.id}"><span>${done ? '✓' : ''}</span></button>
-      <b>${esc(g.title)}${dl}</b>${edit}</div></div>`;
+  if (g.type === 'check') return wrap(`<div class="goal-top"><button class="tick-btn" data-action="sg-toggle" data-sprint="${s.id}" data-id="${g.id}"><span>${done ? '✓' : ''}</span></button>
+      <b>${esc(g.title)}${dl}</b>${edit}</div>`);
+  if (g.type === 'manual') return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}${dl}</b>${edit}</div>
+      <div class="manual-row"><input type="range" min="0" max="100" step="5" value="${+g.manual || 0}" data-range="goal-manual" data-id="${g.id}"><b data-out="${g.id}">${+g.manual || 0}%</b></div>
+      <p class="hint">Deine Einschätzung: Wie weit bist du? Schieb den Regler, wenn du Fortschritte merkst.</p>${goalSpark(g, s.color)}`);
+  if (g.type === 'steps') return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}${dl}</b>${edit}</div>
+      ${bar(p, s.color)}
+      <div class="ex-list">${(g.steps || []).map((x, i) => `<label class="ex-item ${x.done ? 'done' : ''}"><input type="checkbox" data-action="sg-step" data-id="${g.id}" data-i="${i}" ${x.done ? 'checked' : ''}><span>${i + 1}. ${esc(x.text)}</span></label>`).join('')}</div>`);
   const u = g.unit ? ` <small>${esc(g.unit)}</small>` : '';
   const lower = +g.target < +g.start, rem = Math.abs(+g.target - +g.current);
   const left = done ? 'Geschafft – stark! 💪' : `Noch ${goalVal(g, rem)}${g.unit ? ' ' + esc(g.unit) : ''} ${g.type === 'time' ? (lower ? 'schneller' : 'mehr') : (lower ? 'weniger' : '')}`.trim();
-  return `<div class="goal ${done ? 'done' : ''}" style="--c:${s.color}">
-    <div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}${dl}</b>${edit}</div>
+  return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}${dl}</b>${edit}</div>
     ${bar(p, s.color)}
     <div class="goal-nums"><span>Start <b>${goalVal(g, g.start)}</b></span><span>Aktuell <b style="color:var(--c)">${goalVal(g, g.current)}</b>${u}</span><span>Ziel <b>${goalVal(g, g.target)}</b></span></div>
     <form class="upd" data-form="sg-val" data-sprint="${s.id}" data-id="${g.id}"><input name="v" inputmode="decimal" autocomplete="off" placeholder="${g.type === 'time' ? 'Neuer Stand, z. B. 5:30' : 'Neuer Stand'}"><button class="btn sm primary">Eintragen</button></form>
-    <p class="hint">${left}</p></div>`;
+    <p class="hint">${left}</p>${goalSpark(g, s.color)}`);
 }
 
 // Zeitleiste der Phase: Start → Ende, heute, Deadlines als Markierungen
@@ -93,17 +108,12 @@ function sprintDetail(s){
         ${ph !== 'planned' ? `<div>${bar(d.timeP, 'var(--muted)')}</div>` : ''}
         <div class="row"><span>Routinen-Score</span><b>${st.score == null ? '–' : `${pct(st.score)} <span class="status ${stat.cls}" style="margin-left:6px">${stat.txt}</span>`}</b></div>
         ${ph === 'active' && st.score != null ? `<div class="row"><span>Soll bis gestern</span><b>${pct(st.expected)}</b></div><div class="row"><span>Maximal noch möglich</span><b>${pct(st.possible)}</b></div>` : ''}
-        <div class="row"><span>Ziele</span><b>${s.goals.length ? `${s.goals.filter(g => goalProgress(g) >= 1).length} / ${s.goals.length} · Ø ${pct(ga)}` : '–'}</b></div>
+        <div class="row"><span>Ziele</span><b>${s.goals.length ? `${topGoals(s).filter(g => goalProgress(g) >= 1).length} / ${topGoals(s).length} · Ø ${pct(ga)}` : '–'}</b></div>
       </div></div>`;
 
   html += phaseLine(s);
 
-  const dls = s.goals.filter(g => g.deadline && g.type !== 'routine').sort((a, b) => (a.deadline + (a.time || '99')) < (b.deadline + (b.time || '99')) ? -1 : 1);
-  const rgs = s.goals.filter(g => g.type === 'routine'), others = s.goals.filter(g => !g.deadline && g.type !== 'routine');
-  const sect = (title, list) => list.length ? `<div class="goal-sect">${title}</div><div class="goals">${list.map(g => goalRow(s, g)).join('')}</div>` : '';
-  html += `<div class="card"><div class="card-title"><h2>🎯 Ziele</h2><span class="grow"></span><button class="btn sm primary" data-action="sg-new" data-sprint="${s.id}">+ Ziel</button></div>
-    ${s.goals.length ? sect('📅 Deadlines', dls) + sect('🔁 Dranbleiben', rgs) + sect('Weitere Ziele', others)
-      : `<p class="hint">Was steht in dieser Phase an? Zum Beispiel <b>Deadlines</b> wie „Klausur Statistik am 12.2.“, die auch im Kalender erscheinen, oder <b>Dranbleiben</b>-Ziele wie „Sport trotzdem durchziehen“, die du mit Routinen verknüpfst.</p>`}</div>`;
+  html += goalsCard(s, `<p class="hint">Was steht in dieser Phase an? Zum Beispiel <b>Deadlines</b> wie „Klausur Statistik am 12.2.“, die auch im Kalender erscheinen, oder <b>Dranbleiben</b>-Ziele wie „Sport trotzdem durchziehen“, die du mit Routinen verknüpfst.</p>`);
 
   html += `<div class="card"><div class="card-title"><h2>↻ Sprint-Routinen</h2><span class="grow"></span>${ph !== 'done' ? `<button class="btn sm primary" data-action="rt-new" data-sprint="${s.id}">+ Routine</button>` : ''}</div>
     ${rts.length ? `<div class="list">${rts.map(r => { const v = curVersion(r), pr = st.weeks ? perRoutine(st).find(x => x.r.id === r.id) : null;
@@ -126,6 +136,40 @@ function sprintDetail(s){
   }
   return html;
 }
+
+// Ziel-Liste (Sprint und Jahr): nur Oberziele, Unterziele stehen jeweils darin
+function goalsCard(s, emptyHint){
+  const top = topGoals(s);
+  const dls = top.filter(g => g.deadline && g.type !== 'routine').sort((a, b) => (a.deadline + (a.time || '99')) < (b.deadline + (b.time || '99')) ? -1 : 1);
+  const rgs = top.filter(g => g.type === 'routine' && !goalSubs(g).length), others = top.filter(g => !dls.includes(g) && !rgs.includes(g));
+  const sect = (title, list) => list.length ? `${title ? `<div class="goal-sect">${title}</div>` : ""}<div class="goals">${list.map(g => goalRow(s, g)).join('')}</div>` : '';
+  return `<div class="card"><div class="card-title"><h2>🎯 Ziele</h2><span class="grow"></span><button class="btn sm primary" data-action="sg-new" data-sprint="${s.id}">+ Ziel</button></div>
+    ${top.length ? sect('📅 Deadlines', dls) + sect('🔁 Dranbleiben', rgs) + sect(dls.length || rgs.length ? 'Weitere Ziele' : '', others) : emptyHint}</div>`;
+}
+
+// Jahresziele (aus „Fortschritt → Jahr“)
+views.year = () => {
+  const y = ui.year || String(today().getFullYear()), s = yearSet(y, false), tk = todayKey();
+  const yst = yearScore(y), top = s ? topGoals(s) : [], ga = s ? goalsAvg(s) : null;
+  const tp = clamp((daysBetween(y + '-01-01', tk) + 1) / (daysBetween(y + '-01-01', y + '-12-31') + 1));
+  let html = `<button class="link" data-action="year-back" style="margin-bottom:12px">← Fortschritt</button>
+    <div class="view-head"><div><h1>📅 Jahresziele ${y}</h1><div class="sub">Große Ziele fürs Jahr, aufgeteilt in Unterziele</div></div>
+      <div class="seg2" style="margin-left:auto"><button data-action="year-go" data-y="${+y - 1}">‹ ${+y - 1}</button><button data-action="year-go" data-y="${+y + 1}">${+y + 1} ›</button></div></div>
+    <div class="card prog-hero" style="--c:var(--c-year)">
+      ${ring(ga, 'var(--c-year)', 160, 14, 'Ziele')}
+      <div class="prog-facts">
+        <div class="row"><span>Ziele geschafft</span><b>${top.length ? `${top.filter(g => goalProgress(g) >= 1).length} / ${top.length}` : '–'}</b></div>
+        ${tk.slice(0, 4) === y ? `<div class="row"><span>Jahr vergangen</span><b>${pct(tp)}</b></div><div>${bar(tp, 'var(--muted)')}</div>` : ''}
+        <div class="row"><span>Tagesringe im Jahr</span><b>${yst.score == null ? '–' : pct(yst.score)}</b></div>
+      </div></div>`;
+  const empty = `<p class="hint">Was willst du ${y} erreichen? Zum Beispiel „Halbmarathon laufen“, „Handstand lernen“ oder „Bachelor abschließen“.
+    Jedes Ziel kannst du in <b>Unterziele</b> aufteilen. Alle Ziele kannst du bei Aufgaben, Terminen und Routinen auswählen, wenn sie darauf einzahlen.</p>`;
+  html += s ? goalsCard(s, empty) : `<div class="card"><div class="card-title"><h2>🎯 Ziele</h2><span class="grow"></span><button class="btn sm primary" data-action="sg-new" data-year="${y}">+ Ziel</button></div>${empty}</div>`;
+  return html;
+};
+actions['year-open'] = el => { ui.view = 'year'; ui.year = el.dataset.y; saveUI(); render(); scrollTo({ top:0 }); };
+actions['year-go']   = el => { ui.year = el.dataset.y; saveUI(); render(); };
+actions['year-back'] = () => { ui.view = 'progress'; saveUI(); render(); scrollTo({ top:0 }); };
 
 views.sprints = () => {
   const s = ui.sprintId ? sprintById(ui.sprintId) : null;

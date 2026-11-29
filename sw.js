@@ -1,10 +1,10 @@
 // Service Worker: macht die App installierbar und offline nutzbar.
 // Strategie: immer zuerst aus dem Netz laden (damit Updates sofort ankommen),
 // nur ohne Netz auf die gespeicherte Kopie zurückfallen.
-const CACHE = 'zielplaner-v6';
+const CACHE = 'zielplaner-v9';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './css/app.css',
   './js/util.js', './js/store.js', './js/score.js', './js/ui.js', './js/routines.js',
-  './js/views/today.js', './js/views/progress.js', './js/views/history.js','./js/views/more.js', './js/calendar.js', './js/views/calendar.js', './js/programs.js', './js/sprints.js', './js/views/sprints.js', './js/cloud.js', './js/app.js'];
+  './js/views/today.js', './js/views/progress.js', './js/views/history.js','./js/views/more.js', './js/calendar.js', './js/views/calendar.js', './js/programs.js', './js/sprints.js', './js/views/sprints.js', './js/detail.js', './js/extras.js', './js/cloud.js', './js/app.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));

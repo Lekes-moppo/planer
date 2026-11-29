@@ -5,7 +5,7 @@
            (Standard: ja), Termine (Standard: nein, Trainings: ja; Trainings
            anteilig nach Übungen).
    Zeitraum (Woche/Monat/Jahr/…): Durchschnitt der Tagesringe, jeder Tag
-           zählt gleich. Tage ohne Einträge und Pausetage zählen nicht.
+           zählt gleich. Tage ohne Einträge und Pausentage zählen nicht.
            Kommende Tage zählen mit 0 → der Ring füllt sich über die Zeit.
            „X-mal pro Woche“-Routinen zählen pro Woche wie ein zusätzlicher
            Tag (× Gewicht): 3 von 3 = 100 %, 1 von 3 = 33 %. Liegt die Woche
@@ -22,7 +22,8 @@ function dayProgress(k){
   const parts = { rt:[0, 0], task:[0, 0], train:[0, 0] }, count = { rt:[0, 0], task:[0, 0], train:[0, 0] }, pause = isPause(k);
   const add = (key, credit, w) => { parts[key][0] += w * credit; parts[key][1] += w; count[key][0] += credit >= .999 ? 1 : 0; count[key][1]++; };
   if (!pause) for (const r of db.routines) if (plannedOn(r, k)) add('rt', creditOn(r, k), versionAt(r, k).weight || 1);
-  for (const t of tasksOn(k)) if (taskCounts(t)) add('task', t.done ? 1 : 0, 1);
+  // „bis Deadline“-Aufgaben zählen nicht pro Tag, sondern in der Woche der Deadline (siehe deadlineEntries)
+  for (const t of tasksOn(k)) if (taskCounts(t) && t.kind !== 'deadline') add('task', t.done ? 1 : 0, t.weight || 1);
   for (const e of eventsOn(k)) if (eventCounts(e)) {
     if (e.exercises && e.exercises.length) add('train', e.exercises.filter(x => x.done).length / e.exercises.length, 1);
     else add('task', e.done ? 1 : 0, 1);
@@ -56,6 +57,12 @@ function periodDays(startK, endK){
       flex.push({ ...f, weight:w });
       fw += w; fsum += w * f.f; fexp += w * f.exp; fpos += w * f.pos;
     }
+    // „bis Deadline“-Aufgaben: zählen wie ein Wochenziel in der Woche ihrer Deadline
+    for (const f of deadlineEntries(wk)) {
+      if (f.t.date < startK || f.t.date > endK) continue;
+      flex.push({ ...f, weight:f.w });
+      fw += f.w; fsum += f.w * f.f; fexp += f.w * f.exp; fpos += f.w * f.pos;
+    }
     if (wk === wKey(parseD(endK))) break;
     wk = wKey(addDays(weekStart(wk), 7));
   }
@@ -81,6 +88,21 @@ function flexEntries(wk){
       f: Math.min(1, got / target),
       exp: days.filter(k => k < tk).length / days.length,
       pos: Math.min(1, (gotPast + left) / target) });
+  }
+  scoreCache.set(ck, out);
+  return out;
+}
+// „bis Deadline“-Aufgaben mit Deadline in dieser Woche: geschafft, wenn bis Wochenende erledigt
+function deadlineEntries(wk){
+  const ck = 'dl' + wk;
+  if (scoreCache.has(ck)) return scoreCache.get(ck);
+  const tk = todayKey(), days = weekDays(wk), end = days[6], out = [];
+  for (const t of db.tasks) {
+    if (t.kind !== 'deadline' || !taskCounts(t) || t.date < days[0] || t.date > end) continue;
+    const ok = t.done && (!t.doneAt || t.doneAt <= end) ? 1 : 0;
+    out.push({ kind:'deadline', t, w:t.weight || 1, f:ok,
+      exp: t.date < tk ? 1 : 0,                       // ab dem Tag nach der Deadline „fällig“
+      pos: ok || end >= tk ? 1 : 0 });                // noch machbar, solange die Woche läuft
   }
   scoreCache.set(ck, out);
   return out;
@@ -148,7 +170,7 @@ function weekStats(wk, filter){
       rd += w; rn += w * c;
       if (k < tk) { re += w; rp += w * c; } else rp += w;      // ab heute noch alles möglich
     }
-    // X-mal pro Woche: Ziel anteilig zu den aktiven Tagen (Start mitten in der Woche, Pausetage)
+    // X-mal pro Woche: Ziel anteilig zu den aktiven Tagen (Start mitten in der Woche, Pausentage)
     const flex = days.filter(k => isActiveOn(r, k) && versionAt(r, k).kind === 'weekly' && !isPause(k));
     if (flex.length) {
       const v = versionAt(r, flex[flex.length - 1]), w = v.weight || 1;
@@ -225,14 +247,20 @@ function streakOf(r){
     }
     return { n, unit: n === 1 ? 'Woche' : 'Wochen' };
   }
-  let n = 0;
+  // Joker: ein verpasster Tag pro Kalenderwoche lässt die Serie nicht reißen (zählt aber nicht mit)
+  let n = 0, jokers = 0, pending = null;
+  const used = new Set();
   for (let i = 0; i < 1500; i++) {
     const k = addDaysKey(tk, -i);
     if (k < r.start) break;
-    if (!plannedOn(r, k)) continue;
-    if (creditOn(r, k) >= 1) n++; else if (i > 0) break;
+    if (!plannedOn(r, k) || isPause(k)) continue;
+    if (creditOn(r, k) >= 1) { n++; if (pending) { jokers++; pending = null; } continue; }
+    if (i === 0) continue;                           // heute ist noch offen
+    const wk = wKey(parseD(k));
+    if (used.has(wk) || pending) break;
+    used.add(wk); pending = k;                       // nur gültig, wenn davor wieder erledigt wurde
   }
-  return { n, unit: n === 1 ? 'Mal' : 'Mal' };
+  return { n, jokers, unit:'Mal' };
 }
 
 // Bewertung im Vergleich zum Soll

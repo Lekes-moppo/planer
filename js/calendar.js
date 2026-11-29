@@ -72,12 +72,12 @@ function openEventModal(opts){
   if (opts.id) {
     const e = evById(opts.id);
     edraft = { id:e.id, title:e.title, category:e.category, date:e.date, start:e.start || '', end:e.end || '', notes:e.notes || '', seriesId:e.seriesId,
-      programId:e.programId || '', counts:eventCounts(e), countsSet:true, applyAll:false, delMode:false };
+      programId:e.programId || '', counts:eventCounts(e), countsSet:true, goalId:e.goalId || '', applyAll:false, delMode:false };
   } else {
     const date = opts.date || todayKey(), until = parseD(date); until.setMonth(until.getMonth() + 3);
     const start = opts.start || '';
     edraft = { title:'', category:opts.category || ui.lastCat || 'sonstiges', date, start, end: start ? fromMin(toMin(start) + 60) : '', notes:'', programId:'',
-      counts:false, countsSet:false, repeat:'none', until:dKey(until) };
+      counts:false, countsSet:false, goalId:opts.goalId || '', repeat:'none', until:dKey(until) };
     if (opts.programId) applyProgram(opts.programId);
   }
   openModal('event', 'event');
@@ -86,7 +86,7 @@ function openEventModal(opts){
 }
 function readEventForm(){
   const el = $('#modalRoot form')?.elements; if (!el || !edraft) return;
-  for (const n of ['title','date','start','end','notes','repeat','until']) if (el[n]) edraft[n] = el[n].value;
+  for (const n of ['title','date','start','end','notes','repeat','until','goalId']) if (el[n]) edraft[n] = el[n].value;
   if (edraft.titleFromProgram && edraft.title !== programById(edraft.programId)?.name) edraft.titleFromProgram = false;   // Titel selbst geändert
   if (el.programId && el.programId.value !== edraft.programId) applyProgram(el.programId.value);
 }
@@ -124,6 +124,7 @@ function renderEventModal(){
           ${d.repeat !== 'none' ? `<label class="inline" style="font-size:13px;color:var(--muted)">bis <input type="date" name="until" value="${d.until}"></label>` : ''}</div></div>`
         : inSeries(d) ? `<div class="field"><button type="button" class="switch-row" data-action="ev-applyall"><span class="switch ${d.applyAll ? 'on' : ''}"></span>Änderungen auch für alle folgenden Termine der Serie</button>
           <p class="hint" style="margin-top:6px">Das Datum wird nur bei diesem Termin geändert.</p></div>` : ''}
+      ${goalPickField(d.goalId)}
       <div class="field"><label>Notizen</label><textarea name="notes" rows="2" placeholder="Optional, z. B. Raum, Link oder was du mitbringen musst">${esc(d.notes)}</textarea></div>
       <div class="field"><button type="button" class="switch-row" data-action="ev-counts"><span class="switch ${d.counts ? 'on' : ''}"></span>Zählt zum Tagesring</button>
         <p class="hint" style="margin-top:6px">${d.counts ? 'Der Termin bekommt einen Haken und zählt in deinen Tages- und Wochen-Score.' : 'Nur zur Info im Kalender, z. B. ein Arzttermin. Einschalten für Blöcke, die du erledigen willst, z. B. „14–16 Uhr Lernen“.'}</p></div>
@@ -158,7 +159,7 @@ forms['event'] = () => {
   if (d.start && d.end && d.end <= d.start) return modalError('Das Ende muss nach dem Beginn liegen.');
   if (!d.id && d.repeat !== 'none' && (!d.until || d.until < d.date)) return modalError('Das Enddatum der Wiederholung liegt vor dem ersten Termin.');
   const fields = { title:d.title.trim(), category:d.category, start:d.start, end:d.end, notes:d.notes.trim(),
-    programId: d.category === 'sport' ? (d.programId || null) : null, counts: !!d.counts };
+    programId: d.category === 'sport' ? (d.programId || null) : null, counts: !!d.counts, goalId: d.goalId || null };
   ui.lastCat = d.category; saveUI();
   if (d.id) {
     const e = evById(d.id);
@@ -188,16 +189,19 @@ actions['ev-del-series'] = () => {
 
 /* ---------- Fenster: Aufgabe ---------- */
 let tdraft = null;
-actions['task-new']  = el => openTaskModal({ date: el.dataset.d || ui.calDate });
+actions['task-new']  = el => openTaskModal({ date: el.dataset.d || ui.calDate, goalId: el.dataset.goal || '' });
 actions['task-edit'] = el => openTaskModal({ id: el.dataset.id });
 function openTaskModal(opts){
-  if (opts.id) { const t = taskById(opts.id); tdraft = { id:t.id, title:t.title, date:t.date, time:t.time || '', category:t.category, notes:t.notes || '', counts:taskCounts(t) }; }
-  else tdraft = { title:'', date:opts.date || todayKey(), time:'', category:ui.lastCat || 'sonstiges', notes:'', counts:true };
+  if (opts.id) { const t = taskById(opts.id); tdraft = { id:t.id, title:t.title, date:t.date, time:t.time || '', category:t.category, notes:t.notes || '', counts:taskCounts(t),
+    weight:t.weight || 1, kind:t.kind || 'day', goalId:t.goalId || '' }; }
+  else tdraft = { title:'', date:opts.date || todayKey(), time:'', category:ui.lastCat || 'sonstiges', notes:'', counts:true, weight:1, kind:'day', goalId:opts.goalId || '' };
   openModal('task', 'task');
   renderTaskModal();
   if (!tdraft.title) setTimeout(() => $('#modalRoot input[name=title]')?.focus(), 30);
 }
-function readTaskForm(){ const el = $('#modalRoot form')?.elements; if (!el || !tdraft) return; for (const n of ['title','date','time','notes']) if (el[n]) tdraft[n] = el[n].value; }
+function readTaskForm(){ const el = $('#modalRoot form')?.elements; if (!el || !tdraft) return; for (const n of ['title','date','time','notes','goalId']) if (el[n]) tdraft[n] = el[n].value; }
+// Auswahl „Wie wichtig?“ (für Aufgaben)
+const weightSeg = (w, action) => `<div class="seg">${[[1,'Normal'],[2,'Wichtig'],[3,'Sehr wichtig']].map(([v, l]) => `<button type="button" class="${w === v ? 'on' : ''}" data-action="${action}" data-w="${v}">×${v}<small>${l}</small></button>`).join('')}</div>`;
 function renderTaskModal(){
   const d = tdraft, f = $('#modalRoot form'); if (!f) return;
   f.style.setProperty('--c', CATS[d.category].c);
@@ -206,18 +210,27 @@ function renderTaskModal(){
     <div class="mbody">
       <div class="field"><label>Was ist zu tun?</label><input name="title" value="${esc(d.title)}" placeholder="z. B. Hausarbeit abgeben" autocomplete="off"><div class="err"></div></div>
       <div class="field"><label>Kategorie</label>${catPicker(d.category, 'task-cat')}</div>
-      <div class="two-col"><div class="field"><label>Fällig am</label><input type="date" name="date" value="${d.date}"></div>
+      <div class="field"><label>Art</label>
+        <div class="seg seg2c"><button type="button" class="${d.kind === 'day' ? 'on' : ''}" data-action="task-kind" data-k="day"><span class="e">📅</span>An einem Tag</button>
+          <button type="button" class="${d.kind === 'deadline' ? 'on' : ''}" data-action="task-kind" data-k="deadline"><span class="e">⏳</span>Bis Deadline</button></div></div>
+      <div class="two-col"><div class="field"><label>${d.kind === 'deadline' ? 'Deadline' : 'Fällig am'}</label><input type="date" name="date" value="${d.date}"></div>
         <div class="field"><label>Uhrzeit (optional)</label><input type="time" name="time" value="${d.time}"></div></div>
-      <p class="hint" style="margin-top:-8px">Nicht erledigte Aufgaben wandern automatisch auf „Heute“ und werden als überfällig markiert.</p>
+      <p class="hint" style="margin-top:-8px">${d.kind === 'deadline'
+        ? 'Steht bis zur Deadline jeden Tag auf deinem Plan, belastet die Tage aber nicht. Nur wenn sie bis zum Ende der Deadline-Woche nicht erledigt ist, gibt es in dieser Woche Abzug.'
+        : 'Nicht erledigte Aufgaben wandern automatisch auf „Heute“ und werden als überfällig markiert.'}</p>
+      <div class="field"><label>Wie wichtig?</label>${weightSeg(d.weight, 'task-weight')}</div>
+      ${goalPickField(d.goalId)}
       <div class="field"><label>Notizen</label><textarea name="notes" rows="2" placeholder="Optional">${esc(d.notes)}</textarea></div>
-      <div class="field"><button type="button" class="switch-row" data-action="task-counts"><span class="switch ${d.counts ? 'on' : ''}"></span>Zählt zum Tagesring</button>
-        <p class="hint" style="margin-top:6px">${d.counts ? 'Wird sie nicht erledigt, sinkt dein Tages- und Wochen-Score.' : 'Nur eine Erinnerung, „nice to have“. Sie beeinflusst deinen Score nicht.'}</p></div>
+      <div class="field"><button type="button" class="switch-row" data-action="task-counts"><span class="switch ${d.counts ? 'on' : ''}"></span>${d.kind === 'deadline' ? 'Zählt in der Woche der Deadline' : 'Zählt zum Tagesring'}</button>
+        <p class="hint" style="margin-top:6px">${d.counts ? (d.kind === 'deadline' ? 'Verpasst du die Deadline, sinkt der Score dieser Woche.' : 'Wird sie nicht erledigt, sinkt dein Tages- und Wochen-Score.') : 'Nur eine Erinnerung, „nice to have“. Sie beeinflusst deinen Score nicht.'}</p></div>
     </div>
     <footer>${d.id ? `<button type="button" class="btn danger" data-action="task-delete">Löschen</button>` : ''}<span class="grow"></span>
       <button type="button" class="btn ghost" data-action="close">Abbrechen</button><button class="btn primary" type="submit">Speichern</button></footer>`;
 }
 actions['task-cat'] = el => { readTaskForm(); tdraft.category = el.dataset.k; renderTaskModal(); };
 actions['task-counts'] = () => { readTaskForm(); tdraft.counts = !tdraft.counts; renderTaskModal(); };
+actions['task-kind']   = el => { readTaskForm(); tdraft.kind = el.dataset.k; renderTaskModal(); };
+actions['task-weight'] = el => { readTaskForm(); tdraft.weight = +el.dataset.w; renderTaskModal(); };
 changes['task'] = () => readTaskForm();
 forms['task'] = () => {
   readTaskForm();
@@ -225,12 +238,14 @@ forms['task'] = () => {
   if (!d.title.trim()) return modalError('Gib der Aufgabe einen Namen.');
   if (!d.date) return modalError('Bitte ein Datum wählen.');
   ui.lastCat = d.category; saveUI();
+  if (d.kind === 'deadline' && !d.id && d.date < todayKey()) return modalError('Die Deadline liegt in der Vergangenheit.');
   mutate(() => {
-    const fields = { title:d.title.trim(), date:d.date, time:d.time, category:d.category, notes:d.notes.trim(), counts:!!d.counts };
-    if (d.id) Object.assign(taskById(d.id), fields);
-    else db.tasks.push({ id:uid(), ...fields, done:false, doneAt:null, createdAt:Date.now() });
+    const fields = { title:d.title.trim(), date:d.date, time:d.time, category:d.category, notes:d.notes.trim(), counts:!!d.counts,
+      weight:d.weight, kind:d.kind, goalId:d.goalId || null };
+    if (d.id) { const t = taskById(d.id); if (d.kind === 'deadline' && !t.from) fields.from = todayKey() < d.date ? todayKey() : d.date; Object.assign(t, fields); }
+    else db.tasks.push({ id:uid(), ...fields, from: d.kind === 'deadline' ? todayKey() : null, done:false, doneAt:null, createdAt:Date.now() });
     closeModal();
-  }, d.id ? 'Aufgabe gespeichert' : `☑ Aufgabe für ${shortDate(d.date)} angelegt`);
+  }, d.id ? 'Aufgabe gespeichert' : d.kind === 'deadline' ? `⏳ Aufgabe bis ${shortDate(d.date)} angelegt` : `☑ Aufgabe für ${shortDate(d.date)} angelegt`);
 };
 actions['task-delete'] = () => {
   const t = taskById(tdraft.id);
@@ -239,12 +254,21 @@ actions['task-delete'] = () => {
 };
 
 /* ---------- Gemeinsame Listen-Zeilen ---------- */
+// „bis Deadline“-Aufgabe: wie viel Zeit bleibt?
+function deadlineInfo(t, k){
+  if (t.done) return `⏳ erledigt ${t.doneAt === k ? 'heute' : 'am ' + shortDate(t.doneAt)}`;
+  const n = daysBetween(k, t.date);
+  return n > 0 ? `⏳ bis ${shortDate(t.date)} · noch ${n} Tag${n === 1 ? '' : 'e'}` : n === 0 ? '<span class="od">⏳ Deadline heute</span>' : `<span class="od">⏳ Deadline war ${shortDate(t.date)}</span>`;
+}
 function taskRow(t, k){
-  const c = catOf(t), od = t.date < k && (isOverdue(t) || t.doneAt === k);
-  return `<div class="ti ${t.done ? 'done' : ''}" style="--c:${c.c}">
+  const c = catOf(t), dl = t.kind === 'deadline', g = t.goalId ? goalById(t.goalId) : null;
+  const od = !dl && t.date < k && (isOverdue(t) || t.doneAt === k);
+  const meta = [c.e + ' ' + c.name, t.time, (t.weight || 1) > 1 ? '×' + t.weight + ' wichtig' : null, dl ? deadlineInfo(t, k) : null,
+    g ? '🎯 ' + esc(g.title) : null, taskCounts(t) ? null : 'zählt nicht', od ? `<span class="od">überfällig seit ${shortDate(t.date)}</span>` : null].filter(Boolean);
+  return `<div class="ti ${t.done ? 'done' : ''} ${dl ? 'dl-task' : ''}" style="--c:${c.c}">
     <button class="tick-btn sm" data-action="task-toggle" data-id="${t.id}" title="${t.done ? 'Wieder öffnen' : 'Erledigt'}"><span>${t.done ? '✓' : ''}</span></button>
-    <button class="ti-body" data-action="task-edit" data-id="${t.id}"><b>${esc(t.title)}</b>
-      <small>${[c.e + ' ' + c.name, t.time, taskCounts(t) ? null : 'zählt nicht', od ? `<span class="od">überfällig seit ${shortDate(t.date)}</span>` : null].filter(Boolean).join(' · ')}</small></button></div>`;
+    <button class="ti-body" data-action="item-open" data-key="t:${t.id}" data-d="${k}"><b><span class="nm">${esc(t.title)}</span>${itemMarks(k, 't:' + t.id)}</b>
+      <small>${meta.join(' · ')}</small></button></div>`;
 }
 function eventRow(e){
   const c = catOf(e), ex = e.exercises || [];
@@ -252,10 +276,10 @@ function eventRow(e){
   if (eventCounts(e) && !ex.length) return `<div class="ti ev-cnt ${e.done ? 'done' : ''}" style="--c:${c.c}">
     <button class="tick-btn sm" data-action="ev-done" data-id="${e.id}" title="${e.done ? 'Wieder öffnen' : 'Erledigt'}"><span>${e.done ? '✓' : ''}</span></button>
     <span class="ei-time">${e.start ? esc(e.start) + (e.end ? `<small>${esc(e.end)}</small>` : '') : '<small>ganz-<br>tägig</small>'}</span>
-    <button class="ti-body" data-action="ev-edit" data-id="${e.id}"><b>${c.e} ${esc(e.title)}${e.seriesId ? ' <span class="hint">↻</span>' : ''}</b>${e.notes ? `<small>${esc(e.notes.split('\n')[0])}</small>` : `<small>${c.name}</small>`}</button></div>`;
-  const row = `<button class="ei ${ex.length ? 'has-ex' : ''} ${exAllDone(e) ? 'done' : ''}" style="--c:${c.c}" data-action="ev-edit" data-id="${e.id}">
+    <button class="ti-body" data-action="item-open" data-key="e:${e.id}" data-d="${e.date}"><b><span class="nm">${c.e} ${esc(e.title)}</span>${e.seriesId ? ' <span class="hint">↻</span>' : ''}${itemMarks(e.date, 'e:' + e.id)}</b>${e.notes ? `<small>${esc(e.notes.split('\n')[0])}</small>` : `<small>${c.name}${e.goalId && goalById(e.goalId) ? ' · 🎯 ' + esc(goalById(e.goalId).title) : ''}</small>`}</button></div>`;
+  const row = `<button class="ei ${ex.length ? 'has-ex' : ''} ${exAllDone(e) ? 'done' : ''}" style="--c:${c.c}" data-action="item-open" data-key="e:${e.id}" data-d="${e.date}">
     <span class="ei-time">${e.start ? esc(e.start) + (e.end ? `<small>${esc(e.end)}</small>` : '') : '<small>ganz-<br>tägig</small>'}</span>
-    <span class="ei-body"><b>${c.e} ${esc(e.title)}${e.seriesId ? ' <span class="hint">↻</span>' : ''}</b>${ex.length ? `<small>💪 ${ex.filter(x => x.done).length}/${ex.length} Übungen${exAllDone(e) ? ' · geschafft' : ''}</small>` : e.notes ? `<small>${esc(e.notes.split('\n')[0])}</small>` : ''}</span></button>`;
+    <span class="ei-body"><b>${c.e} ${esc(e.title)}${e.seriesId ? ' <span class="hint">↻</span>' : ''}${itemMarks(e.date, 'e:' + e.id)}</b>${ex.length ? `<small>💪 ${ex.filter(x => x.done).length}/${ex.length} Übungen${exAllDone(e) ? ' · geschafft' : ''}</small>` : e.notes ? `<small>${esc(e.notes.split('\n')[0])}</small>` : ''}</span></button>`;
   // Training: Übungen direkt unter dem Termin abhaken (erledigte Trainings zugeklappt)
   return ex.length && !exAllDone(e) ? `<div class="ei-wrap" style="--c:${c.c}">${row}${exChecklist(e)}</div>` : row;
 }
