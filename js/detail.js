@@ -54,6 +54,7 @@ function renderItem(){
       + infoRow('Sprint', sp ? esc(sp.emoji + ' ' + sp.name) : null)
       + infoRow('Zahlt ein auf', goals.length ? goals.map(g => '🎯 ' + esc(g.title)).join(', ') : null);
     if (prog) extra = `<button type="button" class="btn sm" data-action="pg-view" data-id="${prog.id}">${esc(prog.emoji || '🏋️')} Übungen von „${esc(prog.name)}“</button>`;
+    extra += `<button type="button" class="btn sm" data-action="rt-break" data-id="${r.id}" data-d="${k}">⏸ Aussetzen</button>`;
     toggle = future ? '' : `<button type="button" class="btn ${done ? '' : 'primary'}" data-action="item-toggle">${done ? 'Rückgängig' : '✓ Erledigt'}</button>`;
   } else if (type === 't') {
     const t = taskById(id); if (!t) return closeModal();

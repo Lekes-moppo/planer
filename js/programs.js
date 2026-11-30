@@ -118,9 +118,9 @@ forms['program'] = () => {
     closeModal();
   }, d.id ? 'Programm gespeichert' : 'Programm angelegt 💪');
 };
-actions['pg-delete'] = () => {
+actions['pg-delete'] = async () => {
   const p = programById(pdraft.id);
-  if (!confirm(`Programm „${p.name}“ löschen?\n\nBereits eingeplante Trainings bleiben mit ihren Übungen erhalten.`)) return;
+  if (!await ask(`Programm „${p.name}“ löschen?\n\nBereits eingeplante Trainings bleiben mit ihren Übungen erhalten.`)) return;
   closeModal();
   mutate(() => {
     db.programs = db.programs.filter(x => x.id !== p.id);

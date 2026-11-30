@@ -84,6 +84,26 @@ function closeModal(){
   modalOpen = null; $('#modalRoot').innerHTML = '';
   if (needRender) { needRender = false; render(); }
 }
+// Eigene Rückfrage statt Browser-confirm(): liegt über allem, liefert ein Promise<true|false>.
+// Erste Zeile = Frage, Rest = Erklärung. Knopftexte werden aus der Frage abgeleitet, wenn nicht angegeben.
+function ask(msg, o = {}){
+  const [q, ...rest] = msg.split('\n\n'), low = q.toLowerCase();
+  const auto = /löschen\?/.test(low) ? ['Löschen', true] : /beenden\?/.test(low) ? ['Beenden', false] : /abmelden/.test(low) ? ['Abmelden', false]
+    : /zurücksetzen\?/.test(low) ? ['Zurücksetzen', true] : /ganz sicher/.test(low) ? ['Ja, alles löschen', true] : /einspielen\?/.test(low) ? ['Einspielen', false] : ['OK', false];
+  const ok = o.ok || auto[0], danger = o.danger ?? auto[1];
+  document.querySelector('#askRoot')?.remove();
+  const root = document.createElement('div'); root.id = 'askRoot'; root.className = 'ask-back';
+  root.innerHTML = `<div class="ask" role="alertdialog" aria-modal="true"><h3>${esc(q)}</h3>${rest.length ? `<p>${esc(rest.join('\n\n')).replace(/\n/g, '<br>')}</p>` : ''}
+    <div class="ask-btns"><button type="button" class="btn ghost" data-a="0">${esc(o.cancel || 'Abbrechen')}</button><button type="button" class="btn ${danger ? 'danger-fill' : 'primary'}" data-a="1">${esc(ok)}</button></div></div>`;
+  document.body.appendChild(root);
+  return new Promise(res => {
+    const done = v => { root.remove(); document.removeEventListener('keydown', key, true); res(v); };
+    const key = e => { if (e.key === 'Escape' && !o.strict) { e.preventDefault(); e.stopPropagation(); done(false); } };
+    document.addEventListener('keydown', key, true);
+    root.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { e.stopPropagation(); done(b.dataset.a === '1'); } });
+    setTimeout(() => root.querySelector('[data-a="1"]').focus(), 20);
+  });
+}
 function modalError(msg){
   const f = $('#modalRoot form'), e = $('#modalRoot .err');
   if (e) e.textContent = msg;

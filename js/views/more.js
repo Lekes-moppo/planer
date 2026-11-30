@@ -9,8 +9,8 @@ views.more = () => {
   const rtLi = r => { const v = curVersion(r);
     return `<div class="li" style="--c:${r.color}"><span class="ic">${esc(r.emoji || '•')}</span>
       <div class="body"><b>${esc(r.name)}</b><small>${[rhythmLabel(v), r.time, v.amount ? `${fmtNum(v.amount)} ${esc(r.unit)}` : null, v.weight > 1 ? '×' + v.weight : null, r.start > tk ? 'startet ' + shortDate(r.start) : null,
-        r.sprintId && sprintById(r.sprintId) ? `${esc(sprintById(r.sprintId).emoji)} ${esc(sprintById(r.sprintId).name)} bis ${shortDate(r.end)}` : null].filter(Boolean).join(' · ')}</small></div>
-      <button class="icon-btn" data-action="rt-edit" data-id="${r.id}" title="Bearbeiten">✎</button></div>`; };
+        r.sprintId && sprintById(r.sprintId) ? `${esc(sprintById(r.sprintId).emoji)} ${esc(sprintById(r.sprintId).name)} bis ${shortDate(r.end)}` : null, rtBreakNow(r) ? `⏸ ausgesetzt ${breakText(rtBreakNow(r))}` : null].filter(Boolean).join(' · ')}</small></div>
+      ${rtBreakNow(r) ? `<button class="icon-btn" data-action="rt-resume" data-id="${r.id}" title="Fortsetzen">▶</button>` : `<button class="icon-btn" data-action="rt-break" data-id="${r.id}" title="Aussetzen">⏸</button>`}<button class="icon-btn" data-action="rt-edit" data-id="${r.id}" title="Bearbeiten">✎</button></div>`; };
 
   const ws = weekScore(wKey(today())), ms = monthScore(mKey(today())), ys = yearScore(String(today().getFullYear()));
   const hist = (m, name, st, col) => `<button class="hist-mini" data-action="open-history" data-m="${m}" style="--c:${col}">${ring(st.score, col, 64, 7, '', st.expected)}<span><b>${name}</b><small>${st.score == null ? 'noch nichts' : scoreStatus(st).txt}</small></span></button>`;
@@ -32,7 +32,7 @@ views.more = () => {
     <div class="card"><div class="card-title"><h2>Daten</h2></div>
       <div class="cloud-row" style="flex-wrap:wrap"><button class="btn" data-action="export">⤓ Backup herunterladen</button><button class="btn" data-action="import">⤒ Backup einspielen</button>
         <span class="grow"></span><button class="btn danger" data-action="reset-all">Alles zurücksetzen</button></div></div>
-    <p class="hint" style="text-align:center;margin-top:24px">Zielplaner 2.0 · Etappe 3: Routinen, Score, Kalender, Sprints & Training</p>`;
+`;
 };
 
 /* Einstellungen & Daten */
@@ -43,16 +43,16 @@ actions['export'] = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('Backup heruntergeladen');
 };
 actions['import'] = () => $('#importFile').click();
-actions['reset-all'] = () => {
-  if (!confirm('Wirklich ALLES zurücksetzen?\n\nAlle Routinen, Termine, Aufgaben, Sprints, Trainingsprogramme und Einträge werden gelöscht.')) return;
-  if (!confirm('Ganz sicher? Das lässt sich nicht rückgängig machen (außer mit einem Backup).')) return;
+actions['reset-all'] = async () => {
+  if (!await ask('Wirklich ALLES zurücksetzen?\n\nAlle Routinen, Termine, Aufgaben, Sprints, Trainingsprogramme und Einträge werden gelöscht.')) return;
+  if (!await ask('Ganz sicher? Das lässt sich nicht rückgängig machen (außer mit einem Backup).')) return;
   db = emptyDb(); save(); render(); toast('Alles zurückgesetzt');
 };
 async function importFile(file){
   try {
     const d = JSON.parse(await file.text());
     if (!d || d.version !== 2) return toast('Dieses Backup stammt aus einer älteren Version und passt nicht mehr.');
-    if (!confirm(`Backup mit ${(d.routines || []).length} Routinen einspielen? Deine aktuellen Daten werden ersetzt.`)) return;
+    if (!await ask(`Backup mit ${(d.routines || []).length} Routinen einspielen? Deine aktuellen Daten werden ersetzt.`)) return;
     db = ensureDb(d); save(); render(); toast('Backup eingespielt');
   } catch(e) { toast('Die Datei konnte nicht gelesen werden'); }
 }

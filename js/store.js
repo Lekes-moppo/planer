@@ -43,7 +43,7 @@ function save(silent){
   if (!silent && typeof markDirty === 'function') markDirty();
 }
 
-let ui = Object.assign({ view:'today', theme:'light', progMode:'week', calView:'day', lastCat:'sonstiges' },
+let ui = Object.assign({ view:'today', theme:'light', progMode:'week', calView:'month', lastCat:'sonstiges' },
   (() => { try { return JSON.parse(localStorage.getItem(UIKEY)) || {}; } catch(e){ return {}; } })());
 ui.day = todayKey();       // angezeigter Tag in „Heute“
 ui.progRef = todayKey();   // Bezugsdatum in „Fortschritt“

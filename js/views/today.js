@@ -120,10 +120,9 @@ views.today = () => {
       <span class="sp-body"><b>${esc(s.emoji)} ${esc(s.name)}</b><small>Tag ${d.day} von ${d.total}${s.goals.length ? ` · 🎯 ${s.goals.filter(g => goalProgress(g) >= 1).length}/${s.goals.length}` : ''}${nextDeadline(s) ? ` · 📅 ${esc(nextDeadline(s).title)} ${dueText(nextDeadline(s).deadline)}` : ''}</small></span><span class="hint">→</span></button>`; }).join('')}</div>` : '';
 
   const foot = `<div class="day-foot">
-    <button class="link" data-action="rt-new">+ Routine</button><button class="link" data-action="ev-new" data-d="${k}">+ Termin</button><button class="link" data-action="task-new" data-d="${k}">+ Aufgabe</button>
     ${paused ? '' : `<button class="link" data-action="pause-toggle">🌴 Pausentag</button>`}</div>
     ${k < tk ? `<p class="hint" style="text-align:center;margin-top:8px">Du kannst vergangene Tage nachtragen.</p>` : ''}`;
-  return `<div class="day-wrap">${head}${hero}${backupBanner(k)}${focusCard(k)}${todayReview(k)}${list}${eveningCard(k)}${spHtml}${foot}</div>`;
+  return `<div class="day-wrap">${head}${hero}${backupBanner(k)}${focusCard(k)}${todayReview(k)}${list}${pausedRoutinesLine(k)}${eveningCard(k)}${spHtml}${foot}</div>`;
 };
 
 actions['day-prev']  = () => { ui.day = addDaysKey(ui.day, -1); ui.editAmt = null; render(); };

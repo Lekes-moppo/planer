@@ -174,10 +174,10 @@ forms['event'] = () => {
       dates.length > 1 ? `${dates.length} Termine angelegt ↻` : `${CATS[d.category].e} Termin am ${shortDate(d.date)} angelegt`);
   }
 };
-actions['ev-delete'] = () => {
+actions['ev-delete'] = async () => {
   const e = evById(edraft.id);
   if (inSeries(edraft)) return evUpdate(d => d.delMode = true);
-  if (!confirm(`Termin „${e.title}“ löschen?`)) return;
+  if (!await ask(`Termin „${e.title}“ löschen?`)) return;
   closeModal(); mutate(() => db.events = db.events.filter(x => x.id !== e.id), 'Termin gelöscht');
 };
 actions['ev-del-one'] = () => { const e = evById(edraft.id); closeModal(); mutate(() => db.events = db.events.filter(x => x.id !== e.id), 'Termin gelöscht'); };
@@ -247,9 +247,9 @@ forms['task'] = () => {
     closeModal();
   }, d.id ? 'Aufgabe gespeichert' : d.kind === 'deadline' ? `⏳ Aufgabe bis ${shortDate(d.date)} angelegt` : `☑ Aufgabe für ${shortDate(d.date)} angelegt`);
 };
-actions['task-delete'] = () => {
+actions['task-delete'] = async () => {
   const t = taskById(tdraft.id);
-  if (!confirm(`Aufgabe „${t.title}“ löschen?`)) return;
+  if (!await ask(`Aufgabe „${t.title}“ löschen?`)) return;
   closeModal(); mutate(() => db.tasks = db.tasks.filter(x => x.id !== t.id), 'Aufgabe gelöscht');
 };
 

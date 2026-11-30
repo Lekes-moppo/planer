@@ -184,19 +184,19 @@ forms['routine'] = () => {
   }, d.id ? 'Routine gespeichert' : `${base.emoji || '✓'} Routine angelegt`);
 };
 
-actions['rtm-end'] = () => {
+actions['rtm-end'] = async () => {
   const r = routineById(rdraft.id), y = addDaysKey(todayKey(), -1);
   const hasLog = Object.values(db.log).some(day => r.id in day);
   if (!hasLog || r.start > y) {
-    if (!confirm(`Routine „${r.name}“ löschen?`)) return;
+    if (!await ask(`Routine „${r.name}“ löschen?`)) return;
     closeModal(); mutate(() => db.routines = db.routines.filter(x => x.id !== r.id), 'Routine gelöscht'); return;
   }
-  if (!confirm(`Routine „${r.name}“ beenden?\n\nAb heute taucht sie nicht mehr auf. Deine bisherigen Wochen bleiben, wie sie waren. Unter „Mehr“ kannst du sie wieder aktivieren oder ganz löschen.`)) return;
+  if (!await ask(`Routine „${r.name}“ beenden?\n\nAb heute taucht sie nicht mehr auf. Deine bisherigen Wochen bleiben, wie sie waren. Unter „Mehr“ kannst du sie wieder aktivieren oder ganz löschen.`)) return;
   closeModal(); mutate(() => { r.end = y; }, 'Routine beendet');
 };
 actions['rt-reactivate'] = el => mutate(() => { routineById(el.dataset.id).end = null; }, 'Routine wieder aktiv');
-actions['rt-delete'] = el => {
+actions['rt-delete'] = async el => {
   const r = routineById(el.dataset.id);
-  if (!confirm(`„${r.name}“ endgültig löschen?\n\nAlle Einträge dieser Routine verschwinden. Vergangene Scores werden neu berechnet.`)) return;
+  if (!await ask(`„${r.name}“ endgültig löschen?\n\nAlle Einträge dieser Routine verschwinden. Vergangene Scores werden neu berechnet.`)) return;
   mutate(() => { db.routines = db.routines.filter(x => x.id !== r.id); for (const k in db.log) setLog(k, r.id, null); }, 'Routine gelöscht');
 };

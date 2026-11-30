@@ -50,12 +50,12 @@ async function pull(manual){
     sync.userId = session.user.id; saveSync();
     const localHas = db.routines.length;
     if (!remote) {
-      if (localHas && !confirm('Auf diesem Gerät sind Routinen gespeichert, die noch zu keinem Konto gehören.\n\nOK = in dieses Konto übernehmen\nAbbrechen = verwerfen und mit einem leeren Konto starten')) {
+      if (localHas && !await ask('Auf diesem Gerät sind Routinen gespeichert, die noch zu keinem Konto gehören.\n\nSollen sie in dieses Konto übernommen werden?', { ok:'Übernehmen', cancel:'Verwerfen, leer starten', strict:true })) {
         db = emptyDb(); localStorage.setItem(KEY, JSON.stringify(db));
       }
       render(); return push();
     }
-    if (localHas && !confirm('In deiner Cloud sind schon Daten gespeichert.\n\nOK = Cloud-Daten auf dieses Gerät laden (die lokalen Daten hier werden ersetzt)\nAbbrechen = die Daten von diesem Gerät in die Cloud hochladen')) return push();
+    if (localHas && !await ask('In deiner Cloud sind schon Daten gespeichert.\n\nWelche Daten sollen gelten? Die anderen werden ersetzt.', { ok:'Cloud-Daten laden', cancel:'Daten von diesem Gerät hochladen', strict:true })) return push();
     adopt(remote);
   } else if (!remote) {
     return push();
@@ -144,10 +144,10 @@ async function cloudAuth(email, password, password2){
   await pull(); render(); toast('Angemeldet ☁');
 }
 async function cloudLogout(){
-  if (!confirm('Abmelden?\n\nDeine Daten bleiben sicher in der Cloud. Auf diesem Gerät werden sie entfernt, bis du dich wieder anmeldest.')) return;
+  if (!await ask('Abmelden?\n\nDeine Daten bleiben sicher in der Cloud. Auf diesem Gerät werden sie entfernt, bis du dich wieder anmeldest.')) return;
   if (sync.dirty) {
     await push();
-    if (sync.dirty && !confirm('Einige Änderungen konnten nicht hochgeladen werden (keine Verbindung?).\nTrotzdem abmelden? Diese Änderungen gehen dann verloren.')) return;
+    if (sync.dirty && !await ask('Einige Änderungen konnten nicht hochgeladen werden (keine Verbindung?).\nTrotzdem abmelden? Diese Änderungen gehen dann verloren.')) return;
   }
   await sb.auth.signOut({ scope:'local' });
   session = null;

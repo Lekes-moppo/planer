@@ -132,11 +132,12 @@ function calMonth(k){
 
 /* ---------- Ansicht ---------- */
 views.calendar = () => {
-  const m = ui.calView in CAL_MODES ? ui.calView : 'day', k = ui.calDate, tk = todayKey();
-  const label = m === 'day' ? (k === tk ? 'Heute' : shortDate(k)) : m === 'week' ? weekLabel(wKey(parseD(k))) : monthLabel(k.slice(0, 7));
-  const isNow = m === 'day' ? k === tk : m === 'week' ? wKey(parseD(k)) === wKey(today()) : k.slice(0, 7) === tk.slice(0, 7);
-  return `<div class="view-head"><div><h1>Kalender</h1><div class="sub">${m === 'day' ? longDate(k) : 'Termine, Aufgaben und Routinen'}</div></div>
-      <div class="seg2" style="margin-left:auto">${Object.entries(CAL_MODES).map(([v, l]) => `<button class="${v === m ? 'on' : ''}" data-action="cal-view" data-v="${v}">${l}</button>`).join('')}</div></div>
+  // Nur Monatsansicht; ein Tag öffnet sich per Antippen, „← Monat“ führt zurück
+  const m = ui.calView === 'day' ? 'day' : 'month', k = ui.calDate, tk = todayKey();
+  const label = m === 'day' ? (k === tk ? 'Heute' : shortDate(k)) : monthLabel(k.slice(0, 7));
+  const isNow = m === 'day' ? k === tk : k.slice(0, 7) === tk.slice(0, 7);
+  return `${m === 'day' ? `<button class="link" data-action="cal-view" data-v="month" style="margin-bottom:12px">← ${monthLabel(k.slice(0, 7))}</button>` : ''}
+    <div class="view-head"><div><h1>${m === 'day' ? (k === tk ? 'Heute' : WD_FULL[wdIdx(parseD(k))][0].toUpperCase() + WD_FULL[wdIdx(parseD(k))].slice(1)) : 'Kalender'}</h1><div class="sub">${m === 'day' ? longDate(k) : 'Tag antippen, um ihn zu öffnen'}</div></div></div>
     <div class="pnav" style="margin:-6px 0 16px auto;width:max-content;max-width:100%"><button class="btn" data-action="cal-today" style="${isNow ? 'visibility:hidden' : ''}">Heute</button>
       <button class="btn" data-action="cal-prev">‹</button><span class="lbl">${label}</span><button class="btn" data-action="cal-next">›</button></div>
     ${m === 'day' ? calDay(k) : m === 'week' ? calWeek(k) : calMonth(k)}`;
@@ -150,7 +151,7 @@ views.calendar.after = prevScroll => {
 };
 
 function calShift(dir){
-  const m = ui.calView;
+  const m = ui.calView === 'day' ? 'day' : 'month';
   if (m === 'day') ui.calDate = addDaysKey(ui.calDate, dir);
   else if (m === 'week') ui.calDate = addDaysKey(ui.calDate, 7 * dir);
   else { const d = parseD(ui.calDate); d.setDate(1); d.setMonth(d.getMonth() + dir); ui.calDate = dKey(d); }
@@ -161,7 +162,7 @@ actions['ev-training'] = el => {
   if (!db.programs.length) { toast('Leg zuerst unter „Mehr“ ein Trainingsprogramm an.'); return openProgramModal(null); }
   openEventModal({ date: el.dataset.d || ui.calDate, category:'sport', programId: db.programs.length === 1 ? db.programs[0].id : '' });
 };
-actions['cal-view']  = el => { ui.calView = el.dataset.v; saveUI(); render(); };
+actions['cal-view']  = el => { ui.calView = el.dataset.v; saveUI(); render(); scrollTo({ top:0 }); };
 actions['cal-prev']  = () => calShift(-1);
 actions['cal-next']  = () => calShift(1);
 actions['cal-today'] = () => { ui.calDate = todayKey(); render(); };

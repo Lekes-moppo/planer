@@ -221,9 +221,9 @@ forms['sprint'] = () => {
     closeModal();
   }, d.id ? 'Sprint gespeichert' : `${fields.emoji} Sprint angelegt – jetzt Ziele und Routinen hinzufügen`);
 };
-actions['sprint-delete'] = () => {
+actions['sprint-delete'] = async () => {
   const s = sprintById(sdraft.id), n = sprintRoutines(s).length;
-  if (!confirm(`Sprint „${s.name}“ löschen?${n ? `\n\nSeine ${n} Routine(n) werden mitsamt Einträgen ebenfalls gelöscht.` : ''}`)) return;
+  if (!await ask(`Sprint „${s.name}“ löschen?${n ? `\n\nSeine ${n} Routine(n) werden mitsamt Einträgen ebenfalls gelöscht.` : ''}`)) return;
   closeModal();
   mutate(() => {
     for (const r of sprintRoutines(s)) for (const k in db.log) setLog(k, r.id, null);
@@ -355,10 +355,10 @@ forms['goal'] = () => {
     closeModal();
   }, d.id ? 'Ziel gespeichert' : '🎯 Ziel hinzugefügt');
 };
-actions['sg-delete'] = () => {
+actions['sg-delete'] = async () => {
   const s = sprintById(gdraft.sid), g = s.goals.find(x => x.id === gdraft.id);
   const ids = [g.id, ...s.goals.filter(x => x.parentId === g.id).map(x => x.id)];
-  if (!confirm(`Ziel „${g.title}“${ids.length > 1 ? ` mit ${ids.length - 1} Unterziel${ids.length > 2 ? 'en' : ''}` : ''} löschen?`)) return;
+  if (!await ask(`Ziel „${g.title}“${ids.length > 1 ? ` mit ${ids.length - 1} Unterziel${ids.length > 2 ? 'en' : ''}` : ''} löschen?`)) return;
   closeModal();
   mutate(() => {
     s.goals = s.goals.filter(x => !ids.includes(x.id));

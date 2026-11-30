@@ -131,7 +131,9 @@ const yearScore  = y  => periodDays(y + '-01-01', y + '-12-31');
 const routineById = id => db.routines.find(r => r.id === id);
 const curVersion  = r => r.versions[r.versions.length - 1];
 function versionAt(r, k){ let v = null; for (const x of r.versions) { if (x.from <= k) v = x; else break; } return v; }
-const isActiveOn  = (r, k) => k >= r.start && (!r.end || k <= r.end) && !!versionAt(r, k);
+// Einzelne Routine ausgesetzt (r.breaks = [{ from, to }], to = null → bis sie fortgesetzt wird)
+const rtBreakOn = (r, k) => (r.breaks || []).find(b => k >= b.from && (!b.to || k <= b.to)) || null;
+const isActiveOn  = (r, k) => k >= r.start && (!r.end || k <= r.end) && !!versionAt(r, k) && !rtBreakOn(r, k);
 const isPause     = k => db.pauses.includes(k);
 const logVal      = (k, rid) => db.log[k] ? db.log[k][rid] : undefined;
 
