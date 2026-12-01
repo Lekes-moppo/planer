@@ -45,8 +45,8 @@ function histCard(mode, ref, pos){
     <small class="hc-kicker">${P.kicker}${P.isNow ? ' · aktuell' : ''}</small>
     <h3>${P.title}</h3>${P.sub ? `<small class="hc-sub">${P.sub}</small>` : ''}
     ${ring(st.score, col, 190, 16, '', P.isNow ? st.expected : null)}
-    <div class="hc-facts">${facts}${pos === 0 && st.start <= todayKey() && bonusInRange(st.start, st.end) ? `<span class="hc-soll">⭐ ${bonusInRange(st.start, st.end)}× Bonus</span>` : ''}</div>
-    ${pos === 0 ? `<small class="hc-tap">Antippen für Details</small>` : ''}</div>`;
+    <div class="hc-facts">${facts}${st.start <= todayKey() && bonusInRange(st.start, st.end) ? `<span class="hc-soll hc-bonus">⭐ ${bonusInRange(st.start, st.end)}× Bonus</span>` : ''}</div>
+    <small class="hc-tap">Antippen für Details</small></div>`;
 }
 
 // Fortschritt: nur das Karussell. Die mittlere Karte antippen → Detailseite des Zeitraums.

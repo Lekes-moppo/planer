@@ -75,7 +75,7 @@ views.history = () => {
       <b>${it.title}</b>${m !== 'year' ? `<small>${it.isNow ? 'aktuell' : it.sub}</small>` : `<small>${it.isNow ? 'aktuell' : ''}</small>`}</button>`;
   }
   if (cur !== null) groups += `</div></div>`;
-  return html + `<div class="hg-wrap" data-mode="${m}">${groups}</div>
+  return html + recordsCard() + `<div class="hg-wrap" data-mode="${m}">${groups}</div>
     <p class="hint" style="text-align:center;margin-top:12px">↓ Weiter unten: kommende ${HMODES[m]} · Antippen öffnet den Zeitraum im Fortschritt</p>`;
 };
 // Beim Öffnen so scrollen, dass der aktuelle Zeitraum unten im Bild ist

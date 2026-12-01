@@ -14,9 +14,10 @@ views.more = () => {
 
   const ws = weekScore(wKey(today())), ms = monthScore(mKey(today())), ys = yearScore(String(today().getFullYear()));
   const hist = (m, name, st, col) => `<button class="hist-mini" data-action="open-history" data-m="${m}" style="--c:${col}">${ring(st.score, col, 64, 7, '', st.expected)}<span><b>${name}</b><small>${st.score == null ? 'noch nichts' : scoreStatus(st).txt}</small></span></button>`;
-  return `<div class="view-head"><div><h1>Mehr</h1><div class="sub">Medaillen, Routinen, Training und Einstellungen</div></div></div>
+  return `<div class="view-head"><div><h1>Mehr</h1><div class="sub">Später-Liste, Medaillen, Routinen, Training und Einstellungen</div></div></div>
     <div class="card"><div class="card-title"><h2>🏅 Medaillen</h2><span class="grow"></span><button class="link" data-action="open-history">Sammlung ansehen →</button></div>
       <div class="hist-minis">${hist('week', 'Diese Woche', ws, 'var(--c-week)')}${hist('month', MONTHS[today().getMonth()], ms, 'var(--c-month)')}${hist('year', 'Jahr ' + today().getFullYear(), ys, 'var(--c-year)')}</div></div>
+    ${inboxCard()}
     <div class="card"><div class="card-title"><h2>Routinen</h2><span class="grow"></span><button class="btn sm primary" data-action="rt-new">+ Neue Routine</button></div>
       ${act.length ? `<div class="list">${act.map(rtLi).join('')}</div>` : `<p class="hint">Noch keine Routinen.</p>`}
       ${old.length ? `<div class="section-title" style="margin-top:18px">Beendet<span class="grow"></span></div><div class="list">${old.map(r => `<div class="li archived" style="--c:${r.color}"><span class="ic">${esc(r.emoji || '•')}</span>

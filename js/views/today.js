@@ -120,7 +120,7 @@ views.today = () => {
       <span class="sp-body"><b>${esc(s.emoji)} ${esc(s.name)}</b><small>Tag ${d.day} von ${d.total}${s.goals.length ? ` · 🎯 ${s.goals.filter(g => goalProgress(g) >= 1).length}/${s.goals.length}` : ''}${nextDeadline(s) ? ` · 📅 ${esc(nextDeadline(s).title)} ${dueText(nextDeadline(s).deadline)}` : ''}</small></span><span class="hint">→</span></button>`; }).join('')}</div>` : '';
 
   const foot = `<div class="day-foot">
-    ${paused ? '' : `<button class="link" data-action="pause-toggle">🌴 Pausentag</button>`}</div>
+    ${paused ? '' : `<button class="link" data-action="pause-toggle">🌴 Pausentag</button>`}${inboxHint(k)}</div>
     ${k < tk ? `<p class="hint" style="text-align:center;margin-top:8px">Du kannst vergangene Tage nachtragen.</p>` : ''}`;
   return `<div class="day-wrap">${head}${hero}${intentCard(k)}${backupBanner(k)}${focusCard(k)}${todayReview(k)}${list}${pausedRoutinesLine(k)}${eveningCard(k)}${spHtml}${foot}</div>`;
 };

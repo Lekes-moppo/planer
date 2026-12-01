@@ -200,3 +200,51 @@ actions['rt-delete'] = async el => {
   if (!await ask(`„${r.name}“ endgültig löschen?\n\nAlle Einträge dieser Routine verschwinden. Vergangene Scores werden neu berechnet.`)) return;
   mutate(() => { db.routines = db.routines.filter(x => x.id !== r.id); for (const k in db.log) setLog(k, r.id, null); }, 'Routine gelöscht');
 };
+
+/* ---------- Einzelne Routine aussetzen ---------- */
+// Ausgesetzte Tage zählen weder als geplant noch als verpasst; die Serie läuft danach weiter.
+let bdraft = null;
+actions['rt-break'] = el => {
+  const r = routineById(el.dataset.id), k = el.dataset.d && el.dataset.d > todayKey() ? el.dataset.d : todayKey();
+  bdraft = { id:r.id, from:k, to:addDaysKey(k, 6), mode:'7' };
+  openModal('rt-break', 'rt-break', 460); renderBreak();
+};
+function renderBreak(){
+  const r = routineById(bdraft.id), d = bdraft, f = $('#modalRoot form'); if (!f) return;
+  const opts = [['1', 'Nur ' + (d.from === todayKey() ? 'heute' : shortDate(d.from))], ['7', '1 Woche'], ['14', '2 Wochen'], ['date', 'Bis Datum'], ['open', 'Bis ich sie fortsetze']];
+  f.innerHTML = `<header><div><h2>⏸ Aussetzen</h2><small>${esc((r.emoji ? r.emoji + ' ' : '') + r.name)}</small></div><button type="button" class="icon-btn" data-action="close">✕</button></header>
+    <div class="mbody">
+      <p class="hint" style="margin:0">Z. B. wenn du krank bist oder im Urlaub. Die Routine taucht in der Zeit nicht auf, zählt nicht in den Score und deine 🔥-Serie reißt nicht.</p>
+      <div class="field"><label>Wie lange?</label><div class="brk-opts">${opts.map(([m, l]) => `<button type="button" class="${d.mode === m ? 'on' : ''}" data-action="brk-mode" data-m="${m}">${l}</button>`).join('')}</div></div>
+      ${d.mode === 'date' ? `<div class="field"><label>Letzter ausgesetzter Tag</label><input type="date" name="to" value="${d.to}" min="${d.from}"></div>` : ''}
+      <p class="hint" style="margin:0">Ab ${shortDate(d.from)}${d.mode === 'open' ? ', bis du sie wieder fortsetzt' : ` bis einschließlich ${shortDate(d.to)}`}.</p>
+    </div>
+    <footer><span class="grow"></span><button type="button" class="btn ghost" data-action="close">Abbrechen</button><button class="btn primary" type="submit">Aussetzen</button></footer>`;
+}
+actions['brk-mode'] = el => {
+  const m = el.dataset.m; bdraft.mode = m;
+  if (m !== 'date' && m !== 'open') bdraft.to = addDaysKey(bdraft.from, +m - 1);
+  renderBreak();
+};
+changes['rt-break'] = t => { if (t.name === 'to' && t.value) { bdraft.to = t.value < bdraft.from ? bdraft.from : t.value; renderBreak(); } };
+forms['rt-break'] = () => {
+  const r = routineById(bdraft.id), d = bdraft, to = d.mode === 'open' ? null : d.to;
+  mutate(() => { r.breaks = [...(r.breaks || []), { from:d.from, to }]; closeModal(); },
+    `⏸ „${r.name}“ ausgesetzt${to ? ' bis ' + shortDate(to) : ''}`);
+};
+actions['rt-resume'] = el => {
+  const r = routineById(el.dataset.id), tk = todayKey(), y = addDaysKey(tk, -1);
+  mutate(() => {
+    r.breaks = (r.breaks || []).map(b => (b.from <= tk && (!b.to || b.to >= tk)) || b.from > tk ? (b.from <= y ? { from:b.from, to:y } : null) : b).filter(Boolean);
+  }, `▶ „${r.name}“ läuft wieder`);
+};
+// aktuelle/geplante Pause einer Routine (für Anzeigen)
+const rtBreakNow = r => { const tk = todayKey(); return (r.breaks || []).find(b => !b.to || b.to >= tk) || null; };
+const breakText = b => (b.from > todayKey() ? `ab ${shortDate(b.from)} ` : '') + (b.to ? `bis ${shortDate(b.to)}` : 'bis auf Weiteres');
+function pausedRoutinesLine(k){
+  const list = db.routines.filter(r => (!r.end || r.end >= k) && r.start <= k && rtBreakOn(r, k));
+  if (!list.length) return '';
+  return `<div class="paused-line">${list.map(r => { const b = rtBreakOn(r, k);
+    return `<span class="badge paused">⏸ ${esc((r.emoji ? r.emoji + ' ' : '') + r.name)} · ${b.to ? 'bis ' + shortDate(b.to) : 'ausgesetzt'} <button class="link" data-action="rt-resume" data-id="${r.id}">fortsetzen</button></span>`; }).join('')}</div>`;
+}
+

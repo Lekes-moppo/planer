@@ -41,26 +41,6 @@ actions['task-toggle'] = el => {
   const t = taskById(el.dataset.id);
   mutate(() => { t.done = !t.done; t.doneAt = t.done ? todayKey() : null; }, t.done ? null : '✓ Erledigt');
 };
-// "10:00 Vorlesung" / "18:00-19:30 Training" → Termin, sonst → Aufgabe
-function quickAdd(k, text){
-  const m = text.match(/^(\d{1,2})[:.](\d{2})(?:\s*(?:[-–]|bis)\s*(\d{1,2})[:.](\d{2}))?\s+(.+)$/i);
-  if (m && +m[1] < 24 && +m[2] < 60) {
-    const start = pad(+m[1]) + ':' + m[2];
-    const end = m[3] && +m[3] < 24 ? pad(+m[3]) + ':' + m[4] : fromMin(toMin(start) + 60);
-    const title = m[5].trim();
-    const prog = db.programs.find(p => title.toLowerCase().includes(p.name.toLowerCase()));   // „18:00 Rücken“ → Training
-    const category = prog ? 'sport' : guessCat(title);
-    mutate(() => db.events.push({ id:uid(), title, date:k, start, end: end > start ? end : '', category, notes:'',
-      programId: prog ? prog.id : null, exercises: prog ? snapExercises(prog.id) : null, seriesId:null, createdAt:Date.now() }),
-      prog ? `💪 Training „${prog.name}“ um ${start} eingeplant` : `${CATS[category].e} Termin um ${start} eingetragen`);
-  } else {
-    const category = guessCat(text);
-    mutate(() => db.tasks.push({ id:uid(), title:text, date:k, time:'', category, notes:'', done:false, doneAt:null, createdAt:Date.now() }),
-      `☑ Aufgabe für ${k === todayKey() ? 'heute' : shortDate(k)} eingetragen`);
-  }
-  setTimeout(() => $(`[data-form=quick-add][data-d="${k}"] input`)?.focus(), 20);
-}
-forms['quick-add'] = f => { const t = f.elements.title.value.trim(); if (t) quickAdd(f.dataset.d, t); };
 const quickForm = (k, ph) => `<form class="quick" data-form="quick-add" data-d="${k}"><input name="title" autocomplete="off" placeholder="${ph || 'Eintragen … z. B. „10:00 Vorlesung“ oder „Wäsche waschen“'}"><button class="btn primary" title="Eintragen">+</button></form>`;
 
 /* ---------- Fenster: Termin ---------- */
@@ -265,7 +245,7 @@ function taskRow(t, k){
   const od = !dl && t.date < k && (isOverdue(t) || t.doneAt === k);
   const meta = [c.e + ' ' + c.name, t.time, (t.weight || 1) > 1 ? '×' + t.weight + ' wichtig' : null, dl ? deadlineInfo(t, k) : null,
     g ? '🎯 ' + esc(g.title) : null, taskCounts(t) ? null : 'zählt nicht', od ? `<span class="od">überfällig seit ${shortDate(t.date)}</span>` : null].filter(Boolean);
-  return `<div class="ti ${t.done ? 'done' : ''} ${dl ? 'dl-task' : ''}" style="--c:${c.c}">
+  return `<div class="ti ${t.done ? 'done' : ''} ${dl ? 'dl-task' : ''}" style="--c:${c.c}" ${!t.done && !dl ? `data-swipe="${t.id}" data-d="${k}"` : ''}>
     <button class="tick-btn sm" data-action="task-toggle" data-id="${t.id}" title="${t.done ? 'Wieder öffnen' : 'Erledigt'}"><span>${t.done ? '✓' : ''}</span></button>
     <button class="ti-body" data-action="item-open" data-key="t:${t.id}" data-d="${k}"><b><span class="nm">${esc(t.title)}</span>${itemMarks(k, 't:' + t.id)}</b>
       <small>${meta.join(' · ')}</small></button></div>`;
@@ -283,3 +263,51 @@ function eventRow(e){
   // Training: Übungen direkt unter dem Termin abhaken (erledigte Trainings zugeklappt)
   return ex.length && !exAllDone(e) ? `<div class="ei-wrap" style="--c:${c.c}">${row}${exChecklist(e)}</div>` : row;
 }
+
+/* ---------- Aufgabe auf morgen verschieben (Knopf oder nach rechts wischen) ---------- */
+actions['task-tomorrow'] = el => {
+  const t = taskById(el.dataset.id); if (!t) return;
+  const from = el.dataset.d && el.dataset.d > t.date ? el.dataset.d : t.date, to = addDaysKey(from, 1);
+  if (modalOpen === 'item') closeModal();
+  mutate(() => { t.date = to; }, `→ „${t.title}“ auf ${to === addDaysKey(todayKey(), 1) ? 'morgen' : shortDate(to)} verschoben`);
+};
+// Einen Tag vorziehen – nie in die Vergangenheit, höchstens auf heute
+actions['task-earlier'] = el => {
+  const t = taskById(el.dataset.id), tk = todayKey(); if (!t) return;
+  const from = el.dataset.d || t.date, to = addDaysKey(from, -1) < tk ? tk : addDaysKey(from, -1);
+  if (to >= from) return toast('Früher als heute geht nicht.');
+  if (modalOpen === 'item') closeModal();
+  mutate(() => { t.date = to; }, `← „${t.title}“ auf ${to === tk ? 'heute' : to === addDaysKey(tk, 1) ? 'morgen' : shortDate(to)} vorgezogen`);
+};
+// Wischen: nach rechts = einen Tag später, nach links = einen Tag früher (nur wenn der Tag nach heute liegt)
+const SWIPE_AT = 90;
+let swipe = null, swipeBlock = false;
+document.addEventListener('pointerdown', e => {
+  const row = e.target.closest('[data-swipe]'); if (!row || e.button > 0 || modalOpen) return;
+  swipe = { row, x:e.clientX, y:e.clientY, dx:0, on:false, back: row.dataset.d > todayKey() };
+});
+document.addEventListener('pointermove', e => {
+  if (!swipe) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if (!swipe.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }     // senkrecht → normal scrollen
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.5 && (dx > 0 || swipe.back)) { swipe.on = true; swipe.row.classList.add('swiping'); } else return;
+  }
+  swipe.dx = swipe.back ? dx : Math.max(0, dx);
+  swipe.row.style.transform = `translateX(${Math.max(-160, Math.min(swipe.dx, 160))}px)`;
+  swipe.row.classList.toggle('swipe-left', swipe.dx < 0);
+  swipe.row.classList.toggle('swipe-ok', Math.abs(swipe.dx) >= SWIPE_AT);
+});
+const swipeEnd = ok => {
+  if (!swipe) return;
+  const s = swipe; swipe = null; if (!s.on) return;
+  swipeBlock = true; setTimeout(() => swipeBlock = false, 350);
+  if (ok && Math.abs(s.dx) >= SWIPE_AT) {
+    const left = s.dx < 0;
+    s.row.style.transition = 'transform .18s ease, opacity .18s ease'; s.row.style.transform = `translateX(${left ? -110 : 110}%)`; s.row.style.opacity = '0';
+    setTimeout(() => actions[left ? 'task-earlier' : 'task-tomorrow']({ dataset:{ id:s.row.dataset.swipe, d:s.row.dataset.d } }), 170);
+  } else { s.row.style.transition = 'transform .18s ease'; s.row.style.transform = ''; setTimeout(() => s.row.classList.remove('swiping', 'swipe-ok', 'swipe-left'), 200); }
+};
+document.addEventListener('pointerup', () => swipeEnd(true));
+document.addEventListener('pointercancel', () => swipeEnd(false));
+document.addEventListener('click', e => { if (swipeBlock && e.target.closest('[data-swipe]')) { e.stopPropagation(); e.preventDefault(); } }, true);

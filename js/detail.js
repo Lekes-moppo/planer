@@ -66,6 +66,7 @@ function renderItem(){
       + infoRow('Gehört zu', g ? '🎯 ' + esc(g.title) : null)
       + infoRow('Zählt', taskCounts(t) ? null : 'nicht in den Score');
     if (t.notes) extra = `<p class="notes">${esc(t.notes)}</p>`;
+    if (!t.done && t.kind !== 'deadline') extra += `<div class="move-btns">${t.date > todayKey() ? `<button type="button" class="btn sm" data-action="task-earlier" data-id="${t.id}" data-d="${t.date}">← Einen Tag vorziehen</button>` : ''}<button type="button" class="btn sm" data-action="task-tomorrow" data-id="${t.id}" data-d="${k}">→ Auf ${k === todayKey() ? 'morgen' : 'den nächsten Tag'} verschieben</button></div>`;
     toggle = `<button type="button" class="btn ${done ? '' : 'primary'}" data-action="item-toggle">${done ? 'Wieder öffnen' : '✓ Erledigt'}</button>`;
   } else {
     const e = evById(id); if (!e) return closeModal();

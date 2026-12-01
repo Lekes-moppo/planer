@@ -26,10 +26,10 @@
    ========================================================= */
 const KEY = 'zielplaner.v2', UIKEY = 'zielplaner.v2.ui';
 
-function emptyDb(){ return { version:2, routines:[], log:{}, journal:{}, pauses:[], events:[], tasks:[], sprints:[], years:[], programs:[], reviews:{}, savedAt:0 }; }
+function emptyDb(){ return { version:2, routines:[], log:{}, journal:{}, pauses:[], events:[], tasks:[], sprints:[], years:[], programs:[], inbox:[], reviews:{}, savedAt:0 }; }
 function ensureDb(d){
   if (!d || d.version !== 2) d = emptyDb();
-  for (const k of ['routines', 'pauses', 'events', 'tasks', 'sprints', 'years', 'programs']) if (!Array.isArray(d[k])) d[k] = [];
+  for (const k of ['routines', 'pauses', 'events', 'tasks', 'sprints', 'years', 'programs', 'inbox']) if (!Array.isArray(d[k])) d[k] = [];
   for (const k of ['log', 'journal', 'reviews']) if (!d[k] || typeof d[k] !== 'object') d[k] = {};
   return d;
 }

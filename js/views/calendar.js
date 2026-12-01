@@ -124,10 +124,10 @@ function calMonth(k){
       <span class="num">${d.getDate()}</span>
       <span class="cal-evs">${dls.map(x => `<span class="cev dl" style="--c:${x.s.color}">🎯 ${esc(x.g.title)}</span>`).join('')}${evs.slice(0, Math.max(1, 3 - dls.length)).map(e => `<span class="cev" style="--c:${catOf(e).c}">${e.start ? `<b>${e.start}</b> ` : ''}${esc(e.title)}</span>`).join('')}${evs.length > Math.max(1, 3 - dls.length) ? `<span class="more">+${evs.length - Math.max(1, 3 - dls.length)} weitere</span>` : ''}${nTasks ? `<span class="more">☐ ${nTasks} Aufgabe${nTasks > 1 ? 'n' : ''}</span>` : ''}</span>
       <span class="cal-dots">${dls.map(x => `<i class="dl" style="background:${x.s.color}"></i>`).join('')}${evs.slice(0, 4).map(e => `<i style="background:${catOf(e).c}"></i>`).join('')}${nTasks ? '<i style="background:var(--muted)"></i>' : ''}</span>
-      ${ds.den && dk <= tk ? `<span class="dscore"><i style="width:${(ds.score || 0) * 100}%"></i></span>` : ''}</button>`;
+      ${ds.den && dk <= tk ? `<span class="day-ring" title="Tagesring ${pct(ds.score)}">${ring(ds.score, 'var(--good)', 22, 4)}</span>` : ''}</button>`;
   }
   return `<div class="card cal"><div class="cal-head">${WDS.map(w => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells}</div>
-    <div class="cal-legend">${Object.values(CATS).map(c => `<span><i style="background:${c.c}"></i>${c.name}</span>`).join('')}<span><i style="background:var(--c-day)"></i>Tagesring</span></div></div>`;
+    <div class="cal-legend">${Object.values(CATS).map(c => `<span><i style="background:${c.c}"></i>${c.name}</span>`).join('')}<span><i style="background:var(--good)"></i>Tagesring</span></div></div>`;
 }
 
 /* ---------- Ansicht ---------- */
