@@ -257,9 +257,12 @@ function eventRow(e){
     <button class="tick-btn sm" data-action="ev-done" data-id="${e.id}" title="${e.done ? 'Wieder öffnen' : 'Erledigt'}"><span>${e.done ? '✓' : ''}</span></button>
     <span class="ei-time">${e.start ? esc(e.start) + (e.end ? `<small>${esc(e.end)}</small>` : '') : '<small>ganz-<br>tägig</small>'}</span>
     <button class="ti-body" data-action="item-open" data-key="e:${e.id}" data-d="${e.date}"><b><span class="nm">${c.e} ${esc(e.title)}</span>${e.seriesId ? ' <span class="hint">↻</span>' : ''}${itemMarks(e.date, 'e:' + e.id)}</b>${e.notes ? `<small>${esc(e.notes.split('\n')[0])}</small>` : `<small>${c.name}${e.goalId && goalById(e.goalId) ? ' · 🎯 ' + esc(goalById(e.goalId).title) : ''}</small>`}</button></div>`;
-  const row = `<button class="ei ${ex.length ? 'has-ex' : ''} ${exAllDone(e) ? 'done' : ''}" style="--c:${c.c}" data-action="item-open" data-key="e:${e.id}" data-d="${e.date}">
+  // Training mit Programm: Antippen öffnet die Übersicht mit Start-Knopf (Trainingsplaner, tp-bridge.js)
+  const train = !!(e.programId && programById(e.programId));
+  const row = `<button class="ei ${ex.length ? 'has-ex' : ''} ${exAllDone(e) ? 'done' : ''}" style="--c:${c.c}" ${train ? `data-action="ev-train" data-id="${e.id}"` : `data-action="item-open" data-key="e:${e.id}" data-d="${e.date}"`}>
     <span class="ei-time">${e.start ? esc(e.start) + (e.end ? `<small>${esc(e.end)}</small>` : '') : '<small>ganz-<br>tägig</small>'}</span>
-    <span class="ei-body"><b>${c.e} ${esc(e.title)}${e.seriesId ? ' <span class="hint">↻</span>' : ''}${itemMarks(e.date, 'e:' + e.id)}</b>${ex.length ? `<small>💪 ${ex.filter(x => x.done).length}/${ex.length} Übungen${exAllDone(e) ? ' · geschafft' : ''}</small>` : e.notes ? `<small>${esc(e.notes.split('\n')[0])}</small>` : ''}</span></button>`;
+    <span class="ei-body"><b>${c.e} ${esc(e.title)}${e.seriesId ? ' <span class="hint">↻</span>' : ''}${itemMarks(e.date, 'e:' + e.id)}</b>${ex.length ? `<small>💪 ${ex.filter(x => x.done).length}/${ex.length} Übungen${exAllDone(e) ? ' · geschafft' : ''}</small>` : e.notes ? `<small>${esc(e.notes.split('\n')[0])}</small>` : ''}</span>
+    ${train && !exAllDone(e) ? '<span class="tp-ev-play" title="Training starten">▶</span>' : ''}</button>`;
   // Training: Übungen direkt unter dem Termin abhaken (erledigte Trainings zugeklappt)
   return ex.length && !exAllDone(e) ? `<div class="ei-wrap" style="--c:${c.c}">${row}${exChecklist(e)}</div>` : row;
 }

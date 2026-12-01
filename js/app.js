@@ -12,6 +12,7 @@ const NAV = [['today','Heute'], ['calendar','Kalender'], ['progress','Fortschrit
 const NAV_PARENT = { history:'more', year:'progress' };            // Unterseiten markieren ihren Hauptpunkt
 
 function render(){
+  if (typeof tpEnsurePrograms === 'function' && typeof tpData !== 'undefined' && tpData) tpEnsurePrograms();   // Trainingsprogramme aktuell halten (auch nach Cloud-Abgleich)
   clearScoreCache();
   document.documentElement.dataset.theme = ui.theme;
   if (!views[ui.view]) ui.view = 'today';

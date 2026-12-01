@@ -76,7 +76,9 @@ function renderItem(){
     rows = infoRow('Wann', `${shortDate(e.date)} · ${evTime(e)}`)
       + infoRow('Gehört zu', g ? '🎯 ' + esc(g.title) : null)
       + infoRow('Zählt', eventCounts(e) ? 'zum Tagesring' : null);
-    extra = (e.notes ? `<p class="notes">${esc(e.notes)}</p>` : '') + (ex.length ? `<div class="field"><label>Übungen · ${ex.filter(x => x.done).length}/${ex.length}</label>${exChecklist(e)}</div>` : '');
+    extra = (e.notes ? `<p class="notes">${esc(e.notes)}</p>` : '')
+      + (e.programId && programById(e.programId) ? `<button type="button" class="btn primary tp-start-btn" data-action="ev-train" data-id="${e.id}">▶ Training starten (mit Ansagen)</button>` : '')
+      + (ex.length ? `<div class="field"><label>Übungen · ${ex.filter(x => x.done).length}/${ex.length}</label>${exChecklist(e)}</div>` : '');
     toggle = eventCounts(e) && !ex.length ? `<button type="button" class="btn ${done ? '' : 'primary'}" data-action="item-toggle">${done ? 'Wieder öffnen' : '✓ Erledigt'}</button>` : '';
   }
 

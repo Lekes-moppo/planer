@@ -159,7 +159,7 @@ function calShift(dir){
 }
 // „+ Training“: Termin mit Kategorie Sport (und Programm, falls es nur eines gibt)
 actions['ev-training'] = el => {
-  if (!db.programs.length) { toast('Leg zuerst unter „Mehr“ ein Trainingsprogramm an.'); return openProgramModal(null); }
+  if (!db.programs.length) { toast('Leg zuerst unter „Mehr“ ein Trainingsprogramm an.'); return actions['pg-new'](); }
   openEventModal({ date: el.dataset.d || ui.calDate, category:'sport', programId: db.programs.length === 1 ? db.programs[0].id : '' });
 };
 actions['cal-view']  = el => { ui.calView = el.dataset.v; saveUI(); render(); scrollTo({ top:0 }); };
