@@ -69,7 +69,7 @@ views.today = () => {
       ${ring(dp.p, 'var(--good)', 170, 14, dp.total ? 'erledigt' : '')}
       <div class="dh-text"><b class="dh-big">${dp.total ? `${dp.nDone} von ${dp.nTotal}` : '–'}</b><span class="dh-msg">${msg}</span>
         ${weighted && dp.total && dp.p < .999 ? `<span class="hint">Wichtige Routinen (×2, ×3) zählen in den Prozent mehrfach.</span>` : ''}
-        ${partTxt || dayBonus(k) ? `<div class="dh-parts">${partTxt}${dayBonus(k) ? `<span class="badge bonus">⭐ ${dayBonus(k)}× Bonus</span>` : ''}</div>` : ''}</div>
+        <div class="dh-parts">${partTxt}${dayBonus(k) ? `<button class="badge bonus" data-action="day-bonus" data-d="${k}" title="Bonus ansehen">⭐ ${dayBonus(k)}× Bonus</button>` : ''}${k <= tk ? `<button class="badge add-bonus" data-action="day-bonus" data-d="${k}" title="Etwas gemacht, das nicht auf dem Plan stand">+ Bonus</button>` : ''}</div></div>
       <div class="dh-quick">${quickForm(k)}</div></div>`;
 
   // Einträge sammeln
@@ -122,7 +122,7 @@ views.today = () => {
   const foot = `<div class="day-foot">
     ${paused ? '' : `<button class="link" data-action="pause-toggle">🌴 Pausentag</button>`}</div>
     ${k < tk ? `<p class="hint" style="text-align:center;margin-top:8px">Du kannst vergangene Tage nachtragen.</p>` : ''}`;
-  return `<div class="day-wrap">${head}${hero}${backupBanner(k)}${focusCard(k)}${todayReview(k)}${list}${pausedRoutinesLine(k)}${eveningCard(k)}${spHtml}${foot}</div>`;
+  return `<div class="day-wrap">${head}${hero}${intentCard(k)}${backupBanner(k)}${focusCard(k)}${todayReview(k)}${list}${pausedRoutinesLine(k)}${eveningCard(k)}${spHtml}${foot}</div>`;
 };
 
 actions['day-prev']  = () => { ui.day = addDaysKey(ui.day, -1); ui.editAmt = null; render(); };

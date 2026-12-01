@@ -39,6 +39,8 @@ const sortedSprints = () => [...db.sprints].sort((a, b) => a.start < b.start ? -
 const activeSprints = () => sortedSprints().filter(s => sprintPhase(s) === 'active');
 
 /* ---------- Ziele ---------- */
+const GOAL_EMOJIS = ['🎯','🏃','💪','📚','🎓','💼','💰','🧘','🤸','🎸','✈️','🏠','❤️','🌱'];
+const goalName = g => (g.emoji ? esc(g.emoji) + ' ' : '') + esc(g.title);
 const GOAL_TYPES = { check:['✓','Abhaken'], number:['🔢','Zahl'], time:['⏱','Zeit / Pace'],
   routine:['🔁','Dranbleiben'], manual:['🎚','Einschätzung'], steps:['🪜','Etappen'] };
 const GOAL_HINTS = {
@@ -241,9 +243,9 @@ function openGoalModal(sid, gid, parentId){
   const g = gid ? sprintById(sid).goals.find(x => x.id === gid) : null;
   parentId = g ? g.parentId || null : parentId;
   const show = (type, v) => v == null || !isFinite(v) ? '' : type === 'time' ? fmtTime(v) : String(v).replace('.', ',');
-  gdraft = g ? { sid, id:g.id, title:g.title, type:g.type, unit:g.unit || '', start:show(g.type, g.start), current:show(g.type, g.current), target:show(g.type, g.target),
+  gdraft = g ? { sid, id:g.id, title:g.title, emoji:g.emoji || '', color:g.color || '', type:g.type, unit:g.unit || '', start:show(g.type, g.start), current:show(g.type, g.current), target:show(g.type, g.target),
                  deadline:g.deadline || '', time:g.time || '', routineIds:routinesForGoal(g).map(r => r.id), manual:+g.manual || 0, steps:(g.steps || []).map(x => ({ ...x })) }
-             : { sid, title:'', type:'check', unit:'', start:'', current:'', target:'', deadline:'', time:'', routineIds:[], manual:0,
+             : { sid, title:'', emoji:'', color:'', type:'check', unit:'', start:'', current:'', target:'', deadline:'', time:'', routineIds:[], manual:0,
                  steps:[{ text:'', done:false }, { text:'', done:false }, { text:'', done:false }] };
   gdraft.parentId = parentId;
   openModal('goal', 'goal');
@@ -252,7 +254,7 @@ function openGoalModal(sid, gid, parentId){
 }
 function readGoalForm(){
   const el = $('#modalRoot form')?.elements; if (!el || !gdraft) return;
-  for (const n of ['title','unit','start','current','target','deadline','time']) if (el[n]) gdraft[n] = el[n].value;
+  for (const n of ['title','emoji','unit','start','current','target','deadline','time']) if (el[n]) gdraft[n] = el[n].value;
   if (el.manual) gdraft.manual = +el.manual.value;
   gdraft.steps = gdraft.steps.map((x, i) => ({ text: el[`gs-${i}`]?.value ?? x.text, done: x.done }));
 }
@@ -269,7 +271,7 @@ changes['goal'] = () => {
 document.addEventListener('input', e => { if (e.target.name === 'manual' && modalOpen === 'goal') { const m = $('#gmOut'); if (m) m.textContent = e.target.value + '%'; } });
 function renderGoalModal(){
   const d = gdraft, f = $('#modalRoot form'), s = sprintById(d.sid); if (!f) return;
-  f.style.setProperty('--c', s.color);
+  f.style.setProperty('--c', d.color || s.color);
   const t = d.type === 'time', ph = t ? ['6:10', '5:40', '5:15', 'min/km'] : ['0', '3', '10', 'kg'];
   const par = d.parentId ? s.goals.find(x => x.id === d.parentId) : null;
   const subs = d.id && !d.parentId ? s.goals.filter(x => x.parentId === d.id) : [];
@@ -277,7 +279,9 @@ function renderGoalModal(){
       <button type="button" class="icon-btn" data-action="close">✕</button></header>
     <div class="mbody">
       ${subs.length ? `<p class="hint" style="margin:0">Dieses Ziel hat ${subs.length} Unterziel${subs.length === 1 ? '' : 'e'}. Sein Fortschritt ist der Durchschnitt der Unterziele, die Art unten zählt dann nicht.</p>` : ''}
-      <div class="field"><label>${par ? 'Welcher Teilschritt?' : s.year ? `Was willst du ${s.year} erreichen?` : 'Was willst du in dieser Phase erreichen?'}</label><input name="title" value="${esc(d.title)}" placeholder="${{ routine:'z. B. Sport trotzdem durchziehen', manual:'z. B. Handstand lernen', steps:'z. B. Handstand lernen' }[d.type] || 'z. B. Klausur Statistik bestehen'}" autocomplete="off"><div class="err"></div></div>
+      <div class="field"><label>${par ? 'Welcher Teilschritt?' : s.year ? `Was willst du ${s.year} erreichen?` : 'Was willst du in dieser Phase erreichen?'}</label><div class="title-row"><input class="emoji-in" name="emoji" value="${esc(d.emoji)}" placeholder="🎯" maxlength="8"><input name="title" value="${esc(d.title)}" placeholder="${{ routine:'z. B. Sport trotzdem durchziehen', manual:'z. B. Handstand lernen', steps:'z. B. Handstand lernen' }[d.type] || 'z. B. Klausur Statistik bestehen'}" autocomplete="off"></div><div class="err"></div>
+        ${emojiPicks(GOAL_EMOJIS)}
+        <div class="swatches" style="margin-top:10px"><button type="button" class="${!d.color ? 'on' : ''}" style="--sw:${s.color}" data-action="sg-color" data-c="" title="Farbe vom ${s.year ? 'Jahr' : 'Sprint'}"></button>${COLORS.map(c => `<button type="button" class="${c === d.color ? 'on' : ''}" style="--sw:${c}" data-action="sg-color" data-c="${c}"></button>`).join('')}</div></div>
       <div class="field"><label>Art des Ziels</label>
         <div class="seg">${goalTypeChoices(d, s).map(([k, e, l, on]) => `<button type="button" class="${on ? 'on' : ''}" data-action="sg-type" data-t="${k}"><span class="e">${e}</span>${l}</button>`).join('')}</div>
         ${d.type === 'number' || d.type === 'time' ? `<div class="seg seg2c" style="margin-top:8px"><button type="button" class="${d.type === 'number' ? 'on' : ''}" data-action="sg-type" data-t="number">🔢 Zahl, z. B. kg, Seiten</button><button type="button" class="${d.type === 'time' ? 'on' : ''}" data-action="sg-type" data-t="time">⏱ Pace / Zeit</button></div>` : ''}
@@ -288,7 +292,7 @@ function renderGoalModal(){
         <button type="button" class="btn sm" data-action="gs-add">+ Etappe</button></div>` : ''}
       ${d.type === 'routine' ? goalRoutinePicker(d, s) : `
       <div class="field"><label>Deadline (optional)</label>
-        <div class="two-col"><input type="date" name="deadline" value="${esc(d.deadline)}" min="${s.start}" max="${s.end}"><input type="time" name="time" value="${esc(d.time)}"></div>
+        <div class="two-col dl-edit"><input type="date" name="deadline" value="${esc(d.deadline)}" min="${s.start}" max="${s.end}"><input type="time" name="time" value="${esc(d.time)}">${d.deadline ? `<button type="button" class="icon-btn" data-action="sg-dl-clear" title="Deadline entfernen">✕</button>` : ''}</div>
         <p class="hint" style="margin-top:6px">Mit Deadline erscheint das Ziel im Kalender, auf „Heute“ und als Markierung in der Zeitleiste des Sprints, z. B. für eine Klausur oder Abgabe.</p></div>`}
       ${d.type === 'routine' || d.type === 'check' || d.type === 'manual' || d.type === 'steps' ? '' : `
       <div class="field"><div class="tf4">
@@ -335,7 +339,7 @@ forms['goal'] = () => {
     if (!isFinite(start) || !isFinite(target)) return modalError(d.type === 'time' ? 'Start und Ziel bitte als Zeit eingeben, z. B. 6:10.' : 'Start und Ziel bitte als Zahl eingeben.');
     if (!isFinite(current)) return modalError('Der aktuelle Wert ist ungültig.');
   }
-  const fields = { title:d.title.trim(), type:d.type, start, target, current, unit:(d.type === 'number' || d.type === 'time') ? d.unit.trim() : '',
+  const fields = { title:d.title.trim(), emoji:(d.emoji || '').trim(), color:d.color || '', type:d.type, start, target, current, unit:(d.type === 'number' || d.type === 'time') ? d.unit.trim() : '',
     deadline: d.type === 'routine' ? '' : d.deadline, time: d.type === 'routine' || !d.deadline ? '' : d.time,
     routineIds: [], manual: d.type === 'manual' ? d.manual : null,
     steps: d.type === 'steps' ? d.steps.filter(x => x.text.trim()).map(x => ({ text:x.text.trim(), done:!!x.done })) : [] };
@@ -377,3 +381,10 @@ forms['sg-val'] = f => {
   goalMutate(g, () => { g.current = v; goalLog(g, v); }, 'Stand eingetragen 📈');
 };
 forms['sprint-review'] = f => { const s = sprintById(f.dataset.id); mutate(() => { s.review = f.elements.review.value.trim(); }, 'Rückblick gespeichert ✍️'); };
+// Ziel-Farbe und Deadline entfernen
+actions['sg-color'] = el => { readGoalForm(); gdraft.color = el.dataset.c; renderGoalModal(); };
+actions['sg-dl-clear'] = () => { readGoalForm(); gdraft.deadline = ''; gdraft.time = ''; renderGoalModal(); };
+document.addEventListener('change', e => {
+  if (modalOpen !== 'goal' || e.target.name !== 'deadline' || !gdraft) return;
+  const had = !!gdraft.deadline; readGoalForm(); if (had !== !!gdraft.deadline) renderGoalModal();
+});

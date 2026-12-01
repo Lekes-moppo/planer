@@ -36,6 +36,7 @@ function sprintList(){
 }
 
 function goalRow(s, g){
+  if (g.color) s = { ...s, color:g.color };            // eigene Ziel-Farbe (Unterziele erben sie)
   const p = goalProgress(g), done = p >= 1;
   const dl = g.deadline ? `<span class="goal-dl ${!done && g.deadline < todayKey() ? 'late' : ''}">📅 ${shortDate(g.deadline)}${g.time ? ' · ' + g.time : ''} · ${done ? 'geschafft' : dueText(g.deadline)}</span>` : '';
   const edit = `<button class="icon-btn" data-action="sg-edit" data-sprint="${s.id}" data-id="${g.id}" title="Bearbeiten">✎</button>`;
@@ -49,26 +50,26 @@ function goalRow(s, g){
   const addSub = g.parentId ? '' : `<button class="link" data-action="sg-new" data-sprint="${s.id}" data-parent="${g.id}">+ Unterziel</button>`;
   const subBox = g.parentId ? '' : `${subs.length ? `<div class="goals subgoals">${subs.map(x => goalRow(s, x)).join('')}</div>` : ''}<div class="sub-add">${addSub}</div>`;
   const wrap = (inner, cls = '') => `<div class="goal ${done ? 'done' : ''} ${g.parentId ? 'is-sub' : ''} ${cls}" style="--c:${s.color}">${inner}${actLine}${subBox}</div>`;
-  if (subs.length) return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}${dl}<small class="hint" style="font-weight:500">${subs.filter(x => goalProgress(x) >= 1).length} von ${subs.length} Unterzielen geschafft</small></b>${edit}</div>
+  if (subs.length) return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${goalName(g)}${dl}<small class="hint" style="font-weight:500">${subs.filter(x => goalProgress(x) >= 1).length} von ${subs.length} Unterzielen geschafft</small></b>${edit}</div>
       ${bar(p, s.color)}`);
   if (g.type === 'routine') {
     const st = routineGoalStats(g), names = routinesForGoal(g), active = sprintPhase(s) === 'active';
-    return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}</b>${edit}</div>
+    return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${goalName(g)}</b>${edit}</div>
       ${bar(p, s.color, active && st ? st.expected : null)}
       <p class="hint">${names.length ? names.map(r => esc((r.emoji ? r.emoji + ' ' : '') + r.name)).join(' · ') : 'Keine Routine verknüpft'}${active && st && st.score != null ? ` · Soll bis gestern ${pct(st.expected)}` : ''}</p>`);
   }
   if (g.type === 'check') return wrap(`<div class="goal-top"><button class="tick-btn" data-action="sg-toggle" data-sprint="${s.id}" data-id="${g.id}"><span>${done ? '✓' : ''}</span></button>
-      <b>${esc(g.title)}${dl}</b>${edit}</div>`);
-  if (g.type === 'manual') return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}${dl}</b>${edit}</div>
+      <b>${goalName(g)}${dl}</b>${edit}</div>`);
+  if (g.type === 'manual') return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${goalName(g)}${dl}</b>${edit}</div>
       <div class="manual-row"><input type="range" min="0" max="100" step="5" value="${+g.manual || 0}" data-range="goal-manual" data-id="${g.id}"><b data-out="${g.id}">${+g.manual || 0}%</b></div>
       <p class="hint">Deine Einschätzung: Wie weit bist du? Schieb den Regler, wenn du Fortschritte merkst.</p>${goalSpark(g, s.color)}`);
-  if (g.type === 'steps') return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}${dl}</b>${edit}</div>
+  if (g.type === 'steps') return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${goalName(g)}${dl}</b>${edit}</div>
       ${bar(p, s.color)}
       <div class="ex-list">${(g.steps || []).map((x, i) => `<label class="ex-item ${x.done ? 'done' : ''}"><input type="checkbox" data-action="sg-step" data-id="${g.id}" data-i="${i}" ${x.done ? 'checked' : ''}><span>${i + 1}. ${esc(x.text)}</span></label>`).join('')}</div>`);
   const u = g.unit ? ` <small>${esc(g.unit)}</small>` : '';
   const lower = +g.target < +g.start, rem = Math.abs(+g.target - +g.current);
   const left = done ? 'Geschafft – stark! 💪' : `Noch ${goalVal(g, rem)}${g.unit ? ' ' + esc(g.unit) : ''} ${g.type === 'time' ? (lower ? 'schneller' : 'mehr') : (lower ? 'weniger' : '')}`.trim();
-  return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${esc(g.title)}${dl}</b>${edit}</div>
+  return wrap(`<div class="goal-top"><span class="goal-pc">${pct(p)}</span><b>${goalName(g)}${dl}</b>${edit}</div>
     ${bar(p, s.color)}
     <div class="goal-nums"><span>Start <b>${goalVal(g, g.start)}</b></span><span>Aktuell <b style="color:var(--c)">${goalVal(g, g.current)}</b>${u}</span><span>Ziel <b>${goalVal(g, g.target)}</b></span></div>
     <form class="upd" data-form="sg-val" data-sprint="${s.id}" data-id="${g.id}"><input name="v" inputmode="decimal" autocomplete="off" placeholder="${g.type === 'time' ? 'Neuer Stand, z. B. 5:30' : 'Neuer Stand'}"><button class="btn sm primary">Eintragen</button></form>

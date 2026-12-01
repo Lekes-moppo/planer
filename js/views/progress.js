@@ -41,18 +41,20 @@ function histCard(mode, ref, pos){
     : future ? `<span class="badge">liegt in der Zukunft</span>`
     : P.isNow ? `<span class="status ${s.cls}">${s.txt}</span><span class="hc-soll">Soll ${pct(st.expected)} · max. ${pct(st.possible)}</span>`
     : `<span class="status ${s.cls === 'done' ? 'done' : st.score >= .8 ? 'ahead' : st.score >= .5 ? 'ok' : 'behind'}">${st.score >= .999 ? 'Perfekt' : st.score >= .8 ? 'Stark' : st.score >= .5 ? 'Solide' : 'Ausbaufähig'}</span>`;
-  return `<div class="hc ${P.isNow ? 'is-now' : ''}" data-pos="${pos}" ${pos ? `data-action="hist-go" data-dir="${pos}" role="button" title="${P.label}"` : mode === 'year' ? `data-action="year-open" data-y="${P.title}" role="button" title="Jahresziele ${P.title}"` : ''} style="--c:${col}">
+  return `<div class="hc ${P.isNow ? 'is-now' : ''}" data-pos="${pos}" ${pos ? `data-action="hist-go" data-dir="${pos}" role="button" title="${P.label}"` : `data-action="prog-detail" role="button" title="Details anzeigen"`} style="--c:${col}">
     <small class="hc-kicker">${P.kicker}${P.isNow ? ' · aktuell' : ''}</small>
     <h3>${P.title}</h3>${P.sub ? `<small class="hc-sub">${P.sub}</small>` : ''}
     ${ring(st.score, col, 190, 16, '', P.isNow ? st.expected : null)}
-    <div class="hc-facts">${facts}${pos === 0 && st.start <= todayKey() && bonusInRange(st.start, st.end) ? `<span class="hc-soll">⭐ ${bonusInRange(st.start, st.end)}× Bonus</span>` : ''}</div></div>`;
+    <div class="hc-facts">${facts}${pos === 0 && st.start <= todayKey() && bonusInRange(st.start, st.end) ? `<span class="hc-soll">⭐ ${bonusInRange(st.start, st.end)}× Bonus</span>` : ''}</div>
+    ${pos === 0 ? `<small class="hc-tap">Antippen für Details</small>` : ''}</div>`;
 }
 
+// Fortschritt: nur das Karussell. Die mittlere Karte antippen → Detailseite des Zeitraums.
 views.progress = () => {
   const m = ui.progMode in PMODES ? ui.progMode : 'week';
-  const col = PMODES[m][1];
-  const P = periodOf(m, ui.progRef), st = P.st;
-  let html = `<div class="view-head"><div><h1>Fortschritt</h1><div class="sub">Durchschnitt deiner Tagesringe · <button class="link" data-action="open-history" data-m="${m}">🏅 Medaillen →</button></div></div>
+  if (ui.progDetail) return progressDetail(m);
+  const P = periodOf(m, ui.progRef);
+  return `<div class="view-head"><div><h1>Fortschritt</h1><div class="sub">Durchschnitt deiner Tagesringe · <button class="link" data-action="open-history" data-m="${m}">🏅 Medaillen →</button></div></div>
       <div class="seg2" style="margin-left:auto">${Object.entries(PMODES).map(([k, [n]]) => `<button class="${k === m ? 'on' : ''}" data-action="prog-mode" data-m="${k}">${n}</button>`).join('')}</div></div>
     <div class="hist-stage" data-mode="${m}">
       <button class="hist-arrow l" data-action="hist-go" data-dir="-1" title="Zurück">‹</button>
@@ -60,6 +62,18 @@ views.progress = () => {
       <button class="hist-arrow r" data-action="hist-go" data-dir="1" title="Weiter">›</button>
     </div>
     <div class="hist-now"><button class="btn sm" data-action="prog-now" style="${P.isNow ? 'visibility:hidden' : ''}">Zurück zu ${m === 'week' ? 'dieser Woche' : m === 'month' ? 'diesem Monat' : 'diesem Jahr'}</button></div>`;
+};
+
+function progressDetail(m){
+  const col = PMODES[m][1];
+  const P = periodOf(m, ui.progRef), st = P.st;
+  let html = `<button class="link" data-action="prog-back" style="margin-bottom:12px">← Fortschritt</button>
+    <div class="view-head"><div><h1>${P.title}</h1><div class="sub">${P.kicker}${P.sub ? ' · ' + P.sub : ''}</div></div>
+      <div class="pnav" style="margin-left:auto"><button class="btn" data-action="pd-shift" data-dir="-1" title="Vorheriger Zeitraum">‹</button><button class="btn" data-action="pd-shift" data-dir="1" title="Nächster Zeitraum">›</button></div></div>
+    <div class="card pd-head" style="--c:${col}">${ring(st.score, col, 96, 10, '', P.isNow ? st.expected : null)}
+      <div class="pd-facts">${st.score == null ? '<span class="hint">Nichts eingetragen</span>' : `<b>${P.isNow ? scoreStatus(st).txt : MEDALS[medalOf(st.score)] + '-Medaille'}</b>
+        ${P.isNow ? `<span class="hint">Soll bis jetzt ${pct(st.expected)} · maximal noch ${pct(st.possible)}</span>` : ''}`}
+        ${st.start <= todayKey() && bonusInRange(st.start, st.end) ? `<span class="hint">⭐ ${bonusInRange(st.start, st.end)}× Bonus</span>` : ''}</div></div>`;
   if (m === 'year') {   // Jahresziele: Kurzüberblick, Antippen öffnet die Seite
     const ys = yearSet(P.title, false), top = ys ? topGoals(ys) : [];
     html += `<button class="card yg-card" data-action="year-open" data-y="${P.title}" style="--c:var(--c-year)">
@@ -109,7 +123,10 @@ views.progress = () => {
     <table class="rtable">${pr.map(({ r, p }) => `<tr style="--c:${r.color}"><td><span class="dot"></span>${esc(r.emoji ? r.emoji + ' ' : '')}${esc(r.name)}</td>
       <td class="barc">${bar(p, r.color)}</td><td class="pc">${pct(p)}</td></tr>`).join('')}</table></div>`;
   return html;
-};
+}
+actions['prog-detail'] = () => { ui.progDetail = true; render(); scrollTo({ top:0 }); };
+actions['prog-back']   = () => { ui.progDetail = false; render(); scrollTo({ top:0 }); };
+actions['pd-shift']    = el => { ui.progRef = shiftRef(ui.progMode, ui.progRef, +el.dataset.dir); render(); };
 
 /* ---------- Karussell bewegen ---------- */
 let histBusy = false;
@@ -124,10 +141,10 @@ function progShift(dir){
 actions['hist-go']    = el => progShift(+el.dataset.dir > 0 ? 1 : -1);
 actions['prog-mode']  = el => { ui.progMode = el.dataset.m; saveUI(); render(); };
 actions['prog-now']   = () => { ui.progRef = todayKey(); render(); };
-const openProgress = (mode, ref) => { ui.view = 'progress'; ui.progMode = mode; ui.progRef = ref; saveUI(); render(); scrollTo({ top:0 }); };
-actions['goto-week']  = el => openProgress('week', el.dataset.d);
-actions['goto-month'] = el => openProgress('month', el.dataset.d);
-actions['goto-period'] = el => openProgress(el.dataset.m, el.dataset.d);
+const openProgress = (mode, ref, detail) => { ui.view = 'progress'; ui.progMode = mode; ui.progRef = ref; ui.progDetail = !!detail; saveUI(); render(); scrollTo({ top:0 }); };
+actions['goto-week']  = el => openProgress('week', el.dataset.d, true);
+actions['goto-month'] = el => openProgress('month', el.dataset.d, true);
+actions['goto-period'] = el => openProgress(el.dataset.m, el.dataset.d, true);
 
 // Wischen auf dem Karussell (Handy)
 let swipeX = null;

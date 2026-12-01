@@ -714,3 +714,26 @@ body.gated #fab{display:none}
 .brk-opts button.on{background:var(--text);color:var(--bg);border-color:var(--text)}
 .paused-line{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .paused-line .badge{display:inline-flex;gap:6px;align-items:center}
+/* Fortschritt: Karussell antippen → Details */
+.hc[data-action="prog-detail"]{cursor:pointer}
+.hc-tap{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
+.hc:not([data-pos="0"]) .hc-tap{display:none}
+.pd-head{display:flex;align-items:center;gap:18px}
+.pd-facts{display:flex;flex-direction:column;gap:3px}
+.pd-facts b{font-size:20px}
+/* Bonus, Vorsatz, Pop-ups, Ziel-Deadline */
+.badge.add-bonus{border:1px dashed var(--line);background:transparent;cursor:pointer;font:inherit;font-size:12px}
+button.badge.bonus{cursor:pointer;font:inherit;font-size:12px;border:0}
+.bx-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.intent-card{display:flex;gap:12px;align-items:flex-start;padding:12px 14px}
+.intent-card .ic{font-size:22px}
+.intent-card small{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.intent-card p{margin:2px 0 0;font-size:15px}
+.pop-list{display:flex;flex-direction:column;gap:6px}
+.pop-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+.pop-row .tick{width:20px;height:20px;border-radius:50%;border:2px solid var(--muted);flex:none}
+.pop-row:hover .tick{border-color:var(--good);background:color-mix(in srgb,var(--good) 20%,transparent)}
+.ev-list{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ev-list .t{display:inline-block;width:48px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dl-edit{display:flex;gap:8px;align-items:center}
+.dl-edit input{flex:1;min-width:0}

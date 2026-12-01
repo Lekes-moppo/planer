@@ -24,7 +24,7 @@ function render(){
   if (views[ui.view].after) views[ui.view].after(prevScroll);
 }
 
-actions['nav'] = el => { ui.view = el.dataset.v; ui.editAmt = null; if (ui.view === 'calendar') ui.calView = 'month'; if (ui.view === 'today') ui.day = todayKey(); saveUI(); render(); scrollTo({ top:0 }); };
+actions['nav'] = el => { ui.view = el.dataset.v; ui.editAmt = null; if (ui.view === 'calendar') ui.calView = 'month'; if (ui.view === 'progress') ui.progDetail = false; if (ui.view === 'today') ui.day = todayKey(); saveUI(); render(); scrollTo({ top:0 }); };
 actions['close'] = () => closeModal();
 
 /* ---------- Zentrale Ereignisse ---------- */
